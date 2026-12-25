@@ -22,6 +22,7 @@ app.set('trust proxy', 1);
 app.use(
   helmet({
     referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+    crossOriginOpenerPolicy: false,
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
@@ -35,6 +36,7 @@ app.use(
           'https://*.tile.openstreetmap.org',
         ],
         connectSrc: ["'self'", 'wss:', 'ws:', ...env.corsOrigins],
+        upgradeInsecureRequests: null,
       },
     },
     crossOriginEmbedderPolicy: false,
