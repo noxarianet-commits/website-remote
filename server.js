@@ -32,8 +32,9 @@ app.use(
         imgSrc: [
           "'self'",
           'data:',
-          'https://*.basemaps.cartocdn.com',
+          'https://tile.openstreetmap.org',
           'https://*.tile.openstreetmap.org',
+          'https://server.arcgisonline.com',
         ],
         connectSrc: ["'self'", 'wss:', 'ws:', ...env.corsOrigins],
         upgradeInsecureRequests: null,

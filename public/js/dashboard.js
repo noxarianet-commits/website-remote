@@ -119,11 +119,45 @@
       worldCopyJump: true,
     }).setView([18, 15], 2);
 
-    window.L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-      subdomains: 'abcd',
+    const osmLayer = window.L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
-      attribution: '&copy; OpenStreetMap &copy; CARTO',
-    }).addTo(mapInstance);
+      attribution: '&copy; Kontributor OpenStreetMap',
+    });
+
+    const esriWorldLayer = window.L.tileLayer(
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+      {
+        maxZoom: 19,
+        attribution: 'Tiles &copy; Esri',
+      }
+    );
+
+    const esriSatelliteLayer = window.L.tileLayer(
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      {
+        maxZoom: 19,
+        attribution: 'Imagery &copy; Esri',
+      }
+    );
+
+    let fallbackApplied = false;
+    osmLayer.on('tileerror', () => {
+      if (!fallbackApplied && mapInstance) {
+        fallbackApplied = true;
+        mapInstance.removeLayer(osmLayer);
+        esriWorldLayer.addTo(mapInstance);
+      }
+    });
+
+    osmLayer.addTo(mapInstance);
+    window.L.control
+      .layers({
+        'Peta Jalan (OpenStreetMap)': osmLayer,
+        'Peta Dunia (Esri)': esriWorldLayer,
+        'Satelit (Esri)': esriSatelliteLayer,
+      })
+      .addTo(mapInstance);
+
     markersLayer = window.L.layerGroup().addTo(mapInstance);
   }
 
