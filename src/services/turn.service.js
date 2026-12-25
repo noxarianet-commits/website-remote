@@ -19,7 +19,7 @@ function getIceServersForParticipant({ sessionId, deviceId }) {
     const creds = generateTurnCredentials({
       userId: `${sessionId}_${deviceId}`,
       turnSecret: env.turnSecret,
-      ttlSeconds: 3600,
+      ttlSeconds: 43200,
     });
 
     iceServers.push({
@@ -32,7 +32,7 @@ function getIceServersForParticipant({ sessionId, deviceId }) {
   return {
     iceServers,
     iceTransportPolicy: 'all',
-    ttlSeconds: 3600,
+    ttlSeconds: 43200,
   };
 }
 

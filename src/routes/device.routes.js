@@ -1,7 +1,7 @@
 const express = require('express');
 const deviceController = require('../controllers/device.controller');
 const { requireAdmin, requireDevice } = require('../middleware/auth');
-const { authLimiter } = require('../middleware/rateLimiter');
+const { deviceAuthLimiter } = require('../middleware/rateLimiter');
 const { validate } = require('../middleware/validate');
 const {
   registerDeviceSchema,
@@ -14,8 +14,8 @@ const {
 
 const router = express.Router();
 
-router.post('/register', authLimiter, validate(registerDeviceSchema), deviceController.registerDevice);
-router.post('/refresh', authLimiter, validate(refreshDeviceSchema), deviceController.refreshDeviceToken);
+router.post('/register', deviceAuthLimiter, validate(registerDeviceSchema), deviceController.registerDevice);
+router.post('/refresh', deviceAuthLimiter, validate(refreshDeviceSchema), deviceController.refreshDeviceToken);
 
 router.get('/me', requireDevice, deviceController.getMyDevice);
 router.post('/heartbeat', requireDevice, validate(heartbeatSchema), deviceController.heartbeat);

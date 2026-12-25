@@ -44,8 +44,8 @@ async function main() {
     },
     {
       key: 'max_session_duration_seconds',
-      value: '3600',
-      description: 'Maximum duration of a single remote session in seconds (default 60 minutes).',
+      value: '0',
+      description: 'Maximum duration of a remote session in seconds (0 = unlimited until user ends).',
     },
     {
       key: 'heartbeat_timeout_seconds',

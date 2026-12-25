@@ -10,7 +10,7 @@ const paginationQuerySchema = z.object({
 const updateSettingsSchema = z.object({
   connectionCodeTtlSeconds: z.coerce.number().int().min(60).max(1800).optional(),
   requestTtlSeconds: z.coerce.number().int().min(30).max(300).optional(),
-  maxSessionDurationSeconds: z.coerce.number().int().min(300).max(14400).optional(),
+  maxSessionDurationSeconds: z.coerce.number().int().min(0).max(86400).optional(),
   heartbeatTimeoutSeconds: z.coerce.number().int().min(30).max(600).optional(),
   allowNewRegistrations: z.boolean().optional(),
   requireAccessibilityForInput: z.boolean().optional(),

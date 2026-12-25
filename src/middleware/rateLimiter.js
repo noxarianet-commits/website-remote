@@ -2,7 +2,7 @@ const rateLimit = require('express-rate-limit');
 
 const apiLimiter = rateLimit({
   windowMs: 60 * 1000,
-  max: 180,
+  max: 600,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
@@ -22,9 +22,20 @@ const authLimiter = rateLimit({
   },
 });
 
+const deviceAuthLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 240,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: { code: 'DEVICE_AUTH_RATE_LIMITED', message: 'Too many device auth requests.' },
+  },
+});
+
 const connectionCodeLimiter = rateLimit({
   windowMs: 60 * 1000,
-  max: 25,
+  max: 60,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
@@ -33,4 +44,4 @@ const connectionCodeLimiter = rateLimit({
   },
 });
 
-module.exports = { apiLimiter, authLimiter, connectionCodeLimiter };
+module.exports = { apiLimiter, authLimiter, deviceAuthLimiter, connectionCodeLimiter };

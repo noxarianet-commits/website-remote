@@ -68,8 +68,8 @@
                   <input id="requestTtlSeconds" type="number" min="30" max="300" class="input" required />
                 </div>
                 <div class="form-group">
-                  <label class="form-label" for="maxSessionDurationSeconds">Durasi Maksimum Sesi (detik, 300–14400)</label>
-                  <input id="maxSessionDurationSeconds" type="number" min="300" max="14400" class="input" required />
+                  <label class="form-label" for="maxSessionDurationSeconds">Durasi Maksimum Sesi (detik, 0 = Tanpa Batas)</label>
+                  <input id="maxSessionDurationSeconds" type="number" min="0" max="86400" class="input" required />
                 </div>
                 <div class="form-group">
                   <label class="form-label" for="heartbeatTimeoutSeconds">Batas Waktu Offline Heartbeat (detik, 30–600)</label>

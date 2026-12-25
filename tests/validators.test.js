@@ -49,7 +49,8 @@ test('requestConnectionSchema validates capabilities', () => {
   );
 });
 
-test('updateSettingsSchema enforces safe TTL bounds', () => {
+test('updateSettingsSchema enforces safe TTL bounds and unlimited session (0)', () => {
   assert.equal(updateSettingsSchema.safeParse({ connectionCodeTtlSeconds: 10 }).success, false);
   assert.equal(updateSettingsSchema.safeParse({ connectionCodeTtlSeconds: 300 }).success, true);
+  assert.equal(updateSettingsSchema.safeParse({ maxSessionDurationSeconds: 0 }).success, true);
 });

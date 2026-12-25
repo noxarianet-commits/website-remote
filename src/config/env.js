@@ -45,7 +45,7 @@ const env = {
   cookieSameSite: cookieSecure && isCrossSiteApi ? 'none' : 'strict',
   accessTokenTtl: '15m',
   adminRefreshTtlDays: 7,
-  deviceRefreshTtlDays: 30,
+  deviceRefreshTtlDays: 3650,
 };
 
 module.exports = env;

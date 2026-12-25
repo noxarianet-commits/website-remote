@@ -32,10 +32,13 @@ async function runMaintenanceSweep() {
       data: { status: 'EXPIRED', respondedAt: now },
     });
 
-    // Expire active sessions past max duration
-    const expiredSessions = await prisma.remoteSession.findMany({
-      where: { status: 'ACTIVE', expiresAt: { lt: now } },
-    });
+    // Expire active sessions only when a finite max session duration (> 0) is configured
+    const expiredSessions =
+      settings.maxSessionDurationSeconds > 0
+        ? await prisma.remoteSession.findMany({
+            where: { status: 'ACTIVE', expiresAt: { lt: now } },
+          })
+        : [];
 
     for (const session of expiredSessions) {
       const durationSeconds = Math.max(0, Math.floor((now.getTime() - session.startedAt.getTime()) / 1000));

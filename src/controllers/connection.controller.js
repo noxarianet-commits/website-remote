@@ -213,7 +213,10 @@ async function acceptConnection(req, res, next) {
       grantedCapabilities.push('SCREEN_SHARE');
     }
 
-    const sessionExpiresAt = new Date(Date.now() + settings.maxSessionDurationSeconds * 1000);
+    const sessionExpiresAt =
+      settings.maxSessionDurationSeconds > 0
+        ? new Date(Date.now() + settings.maxSessionDurationSeconds * 1000)
+        : new Date('2099-12-31T23:59:59.000Z');
     const now = new Date();
 
     const [, , session] = await prisma.$transaction([
