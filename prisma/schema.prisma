@@ -1,0 +1,283 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AdminRole {
+  SUPER_ADMIN
+  ADMIN
+}
+
+enum RequestStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  EXPIRED
+  CANCELLED
+}
+
+enum SessionStatus {
+  ACTIVE
+  ENDED
+  TERMINATED_BY_ADMIN
+  TIMED_OUT
+}
+
+enum ActorType {
+  ADMIN
+  DEVICE
+  SYSTEM
+}
+
+enum AuditSeverity {
+  INFO
+  WARNING
+  CRITICAL
+}
+
+model Admin {
+  id           String         @id @default(uuid()) @db.Uuid
+  username     String         @unique @db.VarChar(64)
+  passwordHash String         @map("password_hash")
+  displayName  String         @default("REMOTS Administrator") @map("display_name") @db.VarChar(120)
+  role         AdminRole      @default(SUPER_ADMIN)
+  isActive     Boolean        @default(true) @map("is_active")
+  lastLoginAt  DateTime?      @map("last_login_at")
+  createdAt    DateTime       @default(now()) @map("created_at")
+  updatedAt    DateTime       @updatedAt @map("updated_at")
+
+  sessions       AdminSession[]
+  blockedDevices BlockedDevice[]
+  auditLogs      AuditLog[]
+
+  @@map("admins")
+}
+
+model AdminSession {
+  id               String    @id @default(uuid()) @db.Uuid
+  adminId          String    @map("admin_id") @db.Uuid
+  tokenFamily      String    @map("token_family") @db.Uuid
+  refreshTokenHash String    @unique @map("refresh_token_hash")
+  ipAddress        String?   @map("ip_address") @db.VarChar(64)
+  userAgent        String?   @map("user_agent") @db.VarChar(512)
+  expiresAt        DateTime  @map("expires_at")
+  revokedAt        DateTime? @map("revoked_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+
+  admin Admin @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([adminId, revokedAt])
+  @@index([tokenFamily])
+  @@map("admin_sessions")
+}
+
+model Device {
+  id                String    @id @default(uuid()) @db.Uuid
+  deviceKey         String    @unique @map("device_key") @db.VarChar(128)
+  deviceName        String    @map("device_name") @db.VarChar(120)
+  manufacturer      String    @db.VarChar(80)
+  model             String    @db.VarChar(80)
+  androidVersion    String    @map("android_version") @db.VarChar(32)
+  appVersion        String    @map("app_version") @db.VarChar(32)
+  publicFingerprint String?   @map("public_fingerprint") @db.VarChar(256)
+  lastIp            String?   @map("last_ip") @db.VarChar(64)
+  localIp           String?   @map("local_ip") @db.VarChar(64)
+  networkType       String?   @map("network_type") @db.VarChar(32)
+  networkName       String?   @map("network_name") @db.VarChar(120)
+  isp               String?   @map("isp") @db.VarChar(120)
+  locationCity      String?   @map("location_city") @db.VarChar(100)
+  locationRegion    String?   @map("location_region") @db.VarChar(100)
+  locationCountry   String?   @map("location_country") @db.VarChar(100)
+  latitude          Float?
+  longitude         Float?
+  locationSource    String?   @map("location_source") @db.VarChar(32)
+  batteryLevel      Int?      @map("battery_level")
+  isOnline          Boolean   @default(false) @map("is_online")
+  isActive          Boolean   @default(true) @map("is_active")
+  isBlocked         Boolean   @default(false) @map("is_blocked")
+  lastActiveAt      DateTime  @default(now()) @map("last_active_at")
+  registeredAt      DateTime  @default(now()) @map("registered_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+
+  sessions           DeviceSession[]
+  connectionCodes    ConnectionCode[]
+  outgoingRequests   ConnectionRequest[] @relation("ControllerRequests")
+  incomingRequests   ConnectionRequest[] @relation("TargetRequests")
+  controllerSessions RemoteSession[]     @relation("ControllerSessions")
+  targetSessions     RemoteSession[]     @relation("TargetSessions")
+  permission         DevicePermission?
+  blocks             BlockedDevice[]
+  controllerLogs     ConnectionLog[]     @relation("ControllerLogs")
+  targetLogs         ConnectionLog[]     @relation("TargetLogs")
+  auditLogs          AuditLog[]
+
+  @@index([isOnline, isBlocked, isActive])
+  @@index([lastActiveAt])
+  @@map("devices")
+}
+
+model DeviceSession {
+  id               String    @id @default(uuid()) @db.Uuid
+  deviceId         String    @map("device_id") @db.Uuid
+  tokenFamily      String    @map("token_family") @db.Uuid
+  refreshTokenHash String    @unique @map("refresh_token_hash")
+  ipAddress        String?   @map("ip_address") @db.VarChar(64)
+  expiresAt        DateTime  @map("expires_at")
+  revokedAt        DateTime? @map("revoked_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+
+  device Device @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@index([deviceId, revokedAt])
+  @@index([tokenFamily])
+  @@map("device_sessions")
+}
+
+model ConnectionCode {
+  id        String    @id @default(uuid()) @db.Uuid
+  deviceId  String    @map("device_id") @db.Uuid
+  code      String    @db.VarChar(16)
+  codeHash  String    @unique @map("code_hash") @db.VarChar(128)
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  isRevoked Boolean   @default(false) @map("is_revoked")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  device   Device              @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  requests ConnectionRequest[]
+
+  @@index([deviceId, isRevoked, expiresAt])
+  @@map("connection_codes")
+}
+
+model ConnectionRequest {
+  id                    String        @id @default(uuid()) @db.Uuid
+  connectionCodeId      String        @map("connection_code_id") @db.Uuid
+  controllerDeviceId    String        @map("controller_device_id") @db.Uuid
+  targetDeviceId        String        @map("target_device_id") @db.Uuid
+  requestedCapabilities String[]      @default(["SCREEN_SHARE"]) @map("requested_capabilities")
+  status                RequestStatus @default(PENDING)
+  nonce                 String        @unique @db.VarChar(64)
+  expiresAt             DateTime      @map("expires_at")
+  respondedAt           DateTime?     @map("responded_at")
+  createdAt             DateTime      @default(now()) @map("created_at")
+
+  connectionCode ConnectionCode @relation(fields: [connectionCodeId], references: [id], onDelete: Cascade)
+  controller     Device         @relation("ControllerRequests", fields: [controllerDeviceId], references: [id], onDelete: Cascade)
+  target         Device         @relation("TargetRequests", fields: [targetDeviceId], references: [id], onDelete: Cascade)
+  remoteSession  RemoteSession?
+
+  @@index([targetDeviceId, status])
+  @@index([controllerDeviceId, status])
+  @@map("connection_requests")
+}
+
+model RemoteSession {
+  id                  String        @id @default(uuid()) @db.Uuid
+  connectionRequestId String        @unique @map("connection_request_id") @db.Uuid
+  controllerDeviceId  String        @map("controller_device_id") @db.Uuid
+  targetDeviceId      String        @map("target_device_id") @db.Uuid
+  grantedCapabilities String[]      @default(["SCREEN_SHARE"]) @map("granted_capabilities")
+  status              SessionStatus @default(ACTIVE)
+  startedAt           DateTime      @default(now()) @map("started_at")
+  endedAt             DateTime?     @map("ended_at")
+  expiresAt           DateTime      @map("expires_at")
+  endedBy             String?       @map("ended_by") @db.VarChar(64)
+  endReason           String?       @map("end_reason") @db.VarChar(255)
+
+  connectionRequest ConnectionRequest @relation(fields: [connectionRequestId], references: [id], onDelete: Cascade)
+  controller        Device            @relation("ControllerSessions", fields: [controllerDeviceId], references: [id], onDelete: Cascade)
+  target            Device            @relation("TargetSessions", fields: [targetDeviceId], references: [id], onDelete: Cascade)
+  connectionLogs    ConnectionLog[]
+
+  @@index([status, startedAt])
+  @@index([controllerDeviceId, status])
+  @@index([targetDeviceId, status])
+  @@map("remote_sessions")
+}
+
+model DevicePermission {
+  id                     String   @id @default(uuid()) @db.Uuid
+  deviceId               String   @unique @map("device_id") @db.Uuid
+  mediaProjectionGranted Boolean  @default(false) @map("media_projection_granted")
+  accessibilityEnabled   Boolean  @default(false) @map("accessibility_enabled")
+  notificationsEnabled   Boolean  @default(false) @map("notifications_enabled")
+  foregroundServiceReady Boolean  @default(false) @map("foreground_service_ready")
+  updatedAt              DateTime @updatedAt @map("updated_at")
+
+  device Device @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@map("device_permissions")
+}
+
+model BlockedDevice {
+  id               String    @id @default(uuid()) @db.Uuid
+  deviceId         String    @map("device_id") @db.Uuid
+  blockedByAdminId String?   @map("blocked_by_admin_id") @db.Uuid
+  reason           String    @db.VarChar(500)
+  isActive         Boolean   @default(true) @map("is_active")
+  expiresAt        DateTime? @map("expires_at")
+  blockedAt        DateTime  @default(now()) @map("blocked_at")
+  unblockedAt      DateTime? @map("unblocked_at")
+
+  device         Device @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  blockedByAdmin Admin? @relation(fields: [blockedByAdminId], references: [id], onDelete: SetNull)
+
+  @@index([deviceId, isActive])
+  @@map("blocked_devices")
+}
+
+model ConnectionLog {
+  id                 String        @id @default(uuid()) @db.Uuid
+  sessionId          String?       @map("session_id") @db.Uuid
+  controllerDeviceId String        @map("controller_device_id") @db.Uuid
+  targetDeviceId     String        @map("target_device_id") @db.Uuid
+  approvalStatus     RequestStatus @map("approval_status")
+  durationSeconds    Int           @default(0) @map("duration_seconds")
+  result             String        @db.VarChar(120)
+  startedAt          DateTime      @default(now()) @map("started_at")
+  endedAt            DateTime?     @map("ended_at")
+  createdAt          DateTime      @default(now()) @map("created_at")
+
+  session    RemoteSession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  controller Device         @relation("ControllerLogs", fields: [controllerDeviceId], references: [id], onDelete: Cascade)
+  target     Device         @relation("TargetLogs", fields: [targetDeviceId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+  @@index([controllerDeviceId, targetDeviceId])
+  @@map("connection_logs")
+}
+
+model AuditLog {
+  id        String        @id @default(uuid()) @db.Uuid
+  actorType ActorType     @map("actor_type")
+  actorId   String?       @map("actor_id") @db.VarChar(64)
+  adminId   String?       @map("admin_id") @db.Uuid
+  deviceId  String?       @map("device_id") @db.Uuid
+  action    String        @db.VarChar(120)
+  severity  AuditSeverity @default(INFO)
+  ipAddress String?       @map("ip_address") @db.VarChar(64)
+  userAgent String?       @map("user_agent") @db.VarChar(512)
+  metadata  Json?
+  createdAt DateTime      @default(now()) @map("created_at")
+
+  admin  Admin?  @relation(fields: [adminId], references: [id], onDelete: SetNull)
+  device Device? @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([action, severity])
+  @@map("audit_logs")
+}
+
+model AppSetting {
+  key         String   @id @db.VarChar(100)
+  value       String   @db.Text
+  description String?  @db.VarChar(255)
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("app_settings")
+}

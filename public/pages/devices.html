@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>REMOTS Admin — Manajemen Perangkat</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-header">
+        <img src="/assets/logo.svg" alt="REMOTS" />
+        <div>
+          <div class="sidebar-brand-title">REMOTS</div>
+          <div class="sidebar-brand-sub">Konsol Administrator</div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <a href="/index.html" class="nav-item" data-nav="dashboard"><i data-lucide="layout-dashboard"></i><span>Dasbor</span></a>
+        <a href="/pages/devices.html" class="nav-item" data-nav="devices"><i data-lucide="smartphone"></i><span>Perangkat</span></a>
+        <a href="/pages/sessions.html" class="nav-item" data-nav="sessions"><i data-lucide="cast"></i><span>Sesi Aktif</span></a>
+        <a href="/pages/logs.html" class="nav-item" data-nav="logs"><i data-lucide="history"></i><span>Log Koneksi</span></a>
+        <a href="/pages/security.html" class="nav-item" data-nav="security"><i data-lucide="shield-check"></i><span>Keamanan</span></a>
+        <a href="/pages/settings.html" class="nav-item" data-nav="settings"><i data-lucide="settings"></i><span>Pengaturan</span></a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="admin-chip">
+          <div class="admin-avatar" id="adminAvatar">AD</div>
+          <div style="min-width:0">
+            <div id="adminUsernameDisplay" style="font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Administrator</div>
+            <div style="font-size:11px;color:var(--text-muted)">Terautentikasi</div>
+          </div>
+        </div>
+        <button id="logoutBtn" class="btn btn-secondary btn-sm btn-full">
+          <i data-lucide="log-out" style="width:14px;height:14px"></i>
+          <span>Keluar</span>
+        </button>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="mobileMenuBtn" class="icon-btn mobile-only" aria-label="Menu">
+            <i data-lucide="menu" style="width:18px;height:18px"></i>
+          </button>
+          <h1 class="topbar-title">Manajemen Perangkat</h1>
+        </div>
+        <div class="topbar-actions">
+          <span id="realtimeStatusPill" class="badge badge-neutral" data-online-label="Langsung" data-offline-label="Terputus"><span class="badge-dot"></span>Menghubungkan</span>
+          <button id="themeToggleBtn" class="icon-btn" title="Ubah Tema" aria-label="Ubah tema">
+            <i data-lucide="moon" style="width:17px;height:17px"></i>
+          </button>
+        </div>
+      </header>
+
+      <main class="content">
+        <div class="toolbar">
+          <div class="toolbar-group" style="flex:1">
+            <input id="deviceSearchInput" type="search" class="input" style="max-width:340px" placeholder="Cari nama, model, merek, atau ID..." />
+            <select id="deviceStatusFilter" class="select" style="width:170px">
+              <option value="all">Semua Status</option>
+              <option value="online">Online</option>
+              <option value="offline">Offline</option>
+              <option value="blocked">Diblokir</option>
+              <option value="inactive">Nonaktif</option>
+            </select>
+          </div>
+          <button id="refreshDevicesBtn" class="btn btn-secondary btn-sm">
+            <i data-lucide="refresh-cw" style="width:14px;height:14px"></i>
+            <span>Muat Ulang</span>
+          </button>
+        </div>
+
+        <section class="card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Perangkat</th>
+                  <th>Perangkat Keras</th>
+                  <th>Android / Aplikasi</th>
+                  <th>Status & IP</th>
+                  <th>Terakhir Aktif</th>
+                  <th>Tanggal Daftar</th>
+                  <th>Tindakan</th>
+                </tr>
+              </thead>
+              <tbody id="devicesTableBody"></tbody>
+            </table>
+          </div>
+          <div class="pagination">
+            <span id="devicesPaginationInfo" style="color:var(--text-muted);font-size:12.5px">Halaman 1</span>
+            <div class="toolbar-group">
+              <button id="prevPageBtn" class="btn btn-secondary btn-sm">Sebelumnya</button>
+              <button id="nextPageBtn" class="btn btn-secondary btn-sm">Berikutnya</button>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Modal Detail Perangkat -->
+  <div id="deviceDetailBackdrop" class="modal-backdrop">
+    <div class="modal" style="max-width:640px">
+      <div class="modal-header">
+        <h3 class="card-title" id="detailModalTitle">Detail Perangkat</h3>
+        <button id="closeDetailModalBtn" class="icon-btn" aria-label="Tutup">✕</button>
+      </div>
+      <div class="modal-body" id="deviceDetailBody"></div>
+      <div class="modal-footer" id="deviceDetailFooter"></div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <script src="/js/config.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/js/devices.js"></script>
+</body>
+</html>

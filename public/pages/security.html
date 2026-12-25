@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>REMOTS Admin — Keamanan</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-header">
+        <img src="/assets/logo.svg" alt="REMOTS" />
+        <div>
+          <div class="sidebar-brand-title">REMOTS</div>
+          <div class="sidebar-brand-sub">Konsol Administrator</div>
+        </div>
+      </div>
+      <nav class="sidebar-nav">
+        <a href="/index.html" class="nav-item" data-nav="dashboard"><i data-lucide="layout-dashboard"></i><span>Dasbor</span></a>
+        <a href="/pages/devices.html" class="nav-item" data-nav="devices"><i data-lucide="smartphone"></i><span>Perangkat</span></a>
+        <a href="/pages/sessions.html" class="nav-item" data-nav="sessions"><i data-lucide="cast"></i><span>Sesi Aktif</span></a>
+        <a href="/pages/logs.html" class="nav-item" data-nav="logs"><i data-lucide="history"></i><span>Log Koneksi</span></a>
+        <a href="/pages/security.html" class="nav-item" data-nav="security"><i data-lucide="shield-check"></i><span>Keamanan</span></a>
+        <a href="/pages/settings.html" class="nav-item" data-nav="settings"><i data-lucide="settings"></i><span>Pengaturan</span></a>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="admin-chip">
+          <div class="admin-avatar" id="adminAvatar">AD</div>
+          <div style="min-width:0">
+            <div id="adminUsernameDisplay" style="font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Administrator</div>
+            <div style="font-size:11px;color:var(--text-muted)">Terautentikasi</div>
+          </div>
+        </div>
+        <button id="logoutBtn" class="btn btn-secondary btn-sm btn-full">
+          <i data-lucide="log-out" style="width:14px;height:14px"></i><span>Keluar</span>
+        </button>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="mobileMenuBtn" class="icon-btn mobile-only" aria-label="Menu"><i data-lucide="menu" style="width:18px;height:18px"></i></button>
+          <h1 class="topbar-title">Keamanan & Kontrol Akses</h1>
+        </div>
+        <div class="topbar-actions">
+          <span id="realtimeStatusPill" class="badge badge-neutral" data-online-label="Langsung" data-offline-label="Terputus"><span class="badge-dot"></span>Menghubungkan</span>
+          <button id="themeToggleBtn" class="icon-btn" title="Ubah Tema" aria-label="Ubah tema"><i data-lucide="moon" style="width:17px;height:17px"></i></button>
+        </div>
+      </header>
+
+      <main class="content">
+        <div class="grid-2">
+          <!-- Profil & Kata Sandi Admin -->
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title">Profil Administrator & Ubah Kata Sandi</h2>
+              <span class="badge badge-primary" id="adminRoleBadge">ADMIN</span>
+            </div>
+            <div class="card-body">
+              <div style="margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--border)">
+                <div><strong>Username:</strong> <span id="secAdminUsername" class="mono">—</span></div>
+                <div style="margin-top:4px"><strong>Nama Tampilan:</strong> <span id="secAdminDisplayName">—</span></div>
+                <div style="margin-top:4px"><strong>Login Terakhir:</strong> <span id="secAdminLastLogin">—</span></div>
+              </div>
+
+              <form id="changePasswordForm">
+                <div class="form-group">
+                  <label class="form-label" for="currentPassword">Kata Sandi Saat Ini</label>
+                  <input id="currentPassword" type="password" class="input" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="newPassword">Kata Sandi Baru (min. 10 karakter, huruf besar, kecil, angka)</label>
+                  <input id="newPassword" type="password" class="input" required />
+                </div>
+                <button type="submit" class="btn btn-primary" id="savePasswordBtn">Perbarui Kata Sandi</button>
+              </form>
+            </div>
+          </section>
+
+          <!-- Manajemen Sesi Admin -->
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title">Manajemen Sesi Administrator</h2>
+              <button id="revokeAllSessionsBtn" class="btn btn-outline-danger btn-sm">Cabut Semua Sesi</button>
+            </div>
+            <div class="card-body" id="adminSessionsBox">
+              <div class="skeleton" style="height:120px"></div>
+            </div>
+          </section>
+        </div>
+
+        <section class="card" style="margin-bottom:24px">
+          <div class="card-header">
+            <h2 class="card-title">Perangkat Diblokir</h2>
+            <span id="blockedCountBadge" class="badge badge-danger">0 diblokir</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Perangkat</th>
+                  <th>Model</th>
+                  <th>Alasan Pemblokiran</th>
+                  <th>Waktu Diblokir</th>
+                  <th>Tindakan</th>
+                </tr>
+              </thead>
+              <tbody id="blockedDevicesBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title">Log Audit Keamanan</h2>
+            <div class="toolbar-group">
+              <select id="severityFilter" class="select" style="width:160px">
+                <option value="ALL">Semua Tingkat</option>
+                <option value="INFO">INFO</option>
+                <option value="WARNING">PERINGATAN</option>
+                <option value="CRITICAL">KRITIS</option>
+              </select>
+              <button id="refreshAuditBtn" class="btn btn-secondary btn-sm">Muat Ulang</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Kejadian</th>
+                  <th>Tingkat Keparahan</th>
+                  <th>Pelaku</th>
+                  <th>Alamat IP</th>
+                  <th>Waktu</th>
+                </tr>
+              </thead>
+              <tbody id="securityLogsBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <script src="/js/config.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/js/security.js"></script>
+</body>
+</html>

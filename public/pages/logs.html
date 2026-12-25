@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>REMOTS Admin — Log Koneksi</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-header">
+        <img src="/assets/logo.svg" alt="REMOTS" />
+        <div>
+          <div class="sidebar-brand-title">REMOTS</div>
+          <div class="sidebar-brand-sub">Konsol Administrator</div>
+        </div>
+      </div>
+      <nav class="sidebar-nav">
+        <a href="/index.html" class="nav-item" data-nav="dashboard"><i data-lucide="layout-dashboard"></i><span>Dasbor</span></a>
+        <a href="/pages/devices.html" class="nav-item" data-nav="devices"><i data-lucide="smartphone"></i><span>Perangkat</span></a>
+        <a href="/pages/sessions.html" class="nav-item" data-nav="sessions"><i data-lucide="cast"></i><span>Sesi Aktif</span></a>
+        <a href="/pages/logs.html" class="nav-item" data-nav="logs"><i data-lucide="history"></i><span>Log Koneksi</span></a>
+        <a href="/pages/security.html" class="nav-item" data-nav="security"><i data-lucide="shield-check"></i><span>Keamanan</span></a>
+        <a href="/pages/settings.html" class="nav-item" data-nav="settings"><i data-lucide="settings"></i><span>Pengaturan</span></a>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="admin-chip">
+          <div class="admin-avatar" id="adminAvatar">AD</div>
+          <div style="min-width:0">
+            <div id="adminUsernameDisplay" style="font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Administrator</div>
+            <div style="font-size:11px;color:var(--text-muted)">Terautentikasi</div>
+          </div>
+        </div>
+        <button id="logoutBtn" class="btn btn-secondary btn-sm btn-full">
+          <i data-lucide="log-out" style="width:14px;height:14px"></i><span>Keluar</span>
+        </button>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="mobileMenuBtn" class="icon-btn mobile-only" aria-label="Menu"><i data-lucide="menu" style="width:18px;height:18px"></i></button>
+          <h1 class="topbar-title">Log Koneksi</h1>
+        </div>
+        <div class="topbar-actions">
+          <span id="realtimeStatusPill" class="badge badge-neutral" data-online-label="Langsung" data-offline-label="Terputus"><span class="badge-dot"></span>Menghubungkan</span>
+          <button id="themeToggleBtn" class="icon-btn" title="Ubah Tema" aria-label="Ubah tema"><i data-lucide="moon" style="width:17px;height:17px"></i></button>
+        </div>
+      </header>
+
+      <main class="content">
+        <div class="toolbar">
+          <input id="logSearchInput" type="search" class="input" style="max-width:340px" placeholder="Cari nama perangkat atau hasil koneksi..." />
+          <button id="refreshLogsBtn" class="btn btn-secondary btn-sm"><i data-lucide="refresh-cw" style="width:14px;height:14px"></i><span>Muat Ulang</span></button>
+        </div>
+
+        <section class="card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Perangkat Pemohon</th>
+                  <th>Perangkat Target</th>
+                  <th>Waktu Koneksi</th>
+                  <th>Status Persetujuan</th>
+                  <th>Durasi Sesi</th>
+                  <th>Hasil Koneksi</th>
+                </tr>
+              </thead>
+              <tbody id="logsTableBody"></tbody>
+            </table>
+          </div>
+          <div class="pagination">
+            <span id="logsPaginationInfo" style="color:var(--text-muted);font-size:12.5px">Halaman 1</span>
+            <div class="toolbar-group">
+              <button id="prevLogsBtn" class="btn btn-secondary btn-sm">Sebelumnya</button>
+              <button id="nextLogsBtn" class="btn btn-secondary btn-sm">Berikutnya</button>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <script src="/js/config.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/js/logs.js"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="remotsGrad" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7C3AED"/>
+      <stop offset="100%" stop-color="#5B21B6"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="16" fill="url(#remotsGrad)"/>
+  <rect x="16" y="15" width="22" height="34" rx="4" stroke="#FFFFFF" stroke-width="2.5"/>
+  <circle cx="27" cy="43" r="1.75" fill="#FFFFFF"/>
+  <path d="M40 24C44.5 24 48 27.5 48 32C48 36.5 44.5 40 40 40" stroke="#DDD6FE" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M40 29C41.8 29 43 30.3 43 32C43 33.7 41.8 35 40 35" stroke="#FFFFFF" stroke-width="2.5" stroke-linecap="round"/>
+</svg>

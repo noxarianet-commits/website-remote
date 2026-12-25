@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>REMOTS Admin — Pengaturan</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-header">
+        <img src="/assets/logo.svg" alt="REMOTS" />
+        <div>
+          <div class="sidebar-brand-title">REMOTS</div>
+          <div class="sidebar-brand-sub">Konsol Administrator</div>
+        </div>
+      </div>
+      <nav class="sidebar-nav">
+        <a href="/index.html" class="nav-item" data-nav="dashboard"><i data-lucide="layout-dashboard"></i><span>Dasbor</span></a>
+        <a href="/pages/devices.html" class="nav-item" data-nav="devices"><i data-lucide="smartphone"></i><span>Perangkat</span></a>
+        <a href="/pages/sessions.html" class="nav-item" data-nav="sessions"><i data-lucide="cast"></i><span>Sesi Aktif</span></a>
+        <a href="/pages/logs.html" class="nav-item" data-nav="logs"><i data-lucide="history"></i><span>Log Koneksi</span></a>
+        <a href="/pages/security.html" class="nav-item" data-nav="security"><i data-lucide="shield-check"></i><span>Keamanan</span></a>
+        <a href="/pages/settings.html" class="nav-item" data-nav="settings"><i data-lucide="settings"></i><span>Pengaturan</span></a>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="admin-chip">
+          <div class="admin-avatar" id="adminAvatar">AD</div>
+          <div style="min-width:0">
+            <div id="adminUsernameDisplay" style="font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Administrator</div>
+            <div style="font-size:11px;color:var(--text-muted)">Terautentikasi</div>
+          </div>
+        </div>
+        <button id="logoutBtn" class="btn btn-secondary btn-sm btn-full">
+          <i data-lucide="log-out" style="width:14px;height:14px"></i><span>Keluar</span>
+        </button>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="mobileMenuBtn" class="icon-btn mobile-only" aria-label="Menu"><i data-lucide="menu" style="width:18px;height:18px"></i></button>
+          <h1 class="topbar-title">Pengaturan Sistem</h1>
+        </div>
+        <div class="topbar-actions">
+          <span id="realtimeStatusPill" class="badge badge-neutral" data-online-label="Langsung" data-offline-label="Terputus"><span class="badge-dot"></span>Menghubungkan</span>
+          <button id="themeToggleBtn" class="icon-btn" title="Ubah Tema" aria-label="Ubah tema"><i data-lucide="moon" style="width:17px;height:17px"></i></button>
+        </div>
+      </header>
+
+      <main class="content">
+        <div class="grid-2">
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title">Kebijakan Sesi Remote & Keamanan</h2>
+            </div>
+            <div class="card-body">
+              <form id="settingsForm">
+                <div class="form-group">
+                  <label class="form-label" for="connectionCodeTtlSeconds">Masa Berlaku Kode Koneksi (detik, 60–1800)</label>
+                  <input id="connectionCodeTtlSeconds" type="number" min="60" max="1800" class="input" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="requestTtlSeconds">Batas Waktu Permintaan Persetujuan (detik, 30–300)</label>
+                  <input id="requestTtlSeconds" type="number" min="30" max="300" class="input" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="maxSessionDurationSeconds">Durasi Maksimum Sesi (detik, 300–14400)</label>
+                  <input id="maxSessionDurationSeconds" type="number" min="300" max="14400" class="input" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="heartbeatTimeoutSeconds">Batas Waktu Offline Heartbeat (detik, 30–600)</label>
+                  <input id="heartbeatTimeoutSeconds" type="number" min="30" max="600" class="input" required />
+                </div>
+
+                <div class="switch-row">
+                  <div>
+                    <div style="font-weight:600">Izinkan Pendaftaran Perangkat Baru</div>
+                    <div style="font-size:12px;color:var(--text-muted)">Mengizinkan aplikasi Android yang baru dipasang mendaftar ke server</div>
+                  </div>
+                  <input id="allowNewRegistrations" type="checkbox" style="width:18px;height:18px;accent-color:var(--primary)" />
+                </div>
+
+                <div class="switch-row">
+                  <div>
+                    <div style="font-weight:600">Wajibkan AccessibilityService untuk Input Jarak Jauh</div>
+                    <div style="font-size:12px;color:var(--text-muted)">Memastikan izin Aksesibilitas Android aktif sebelum menerima input sentuhan/tombol</div>
+                  </div>
+                  <input id="requireAccessibilityForInput" type="checkbox" style="width:18px;height:18px;accent-color:var(--primary)" />
+                </div>
+
+                <div style="margin-top:20px">
+                  <button type="submit" class="btn btn-primary" id="saveSettingsBtn">Simpan Konfigurasi</button>
+                </div>
+              </form>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-header">
+              <h2 class="card-title">Endpoint Ekosistem</h2>
+            </div>
+            <div class="card-body">
+              <div class="switch-row">
+                <span style="color:var(--text-muted)">Website Admin</span>
+                <span class="mono" style="font-size:12.5px">https://noxarianet.web.id</span>
+              </div>
+              <div class="switch-row">
+                <span style="color:var(--text-muted)">Base API Backend</span>
+                <span class="mono" style="font-size:12.5px">https://noxarianet.biz.id/api</span>
+              </div>
+              <div class="switch-row">
+                <span style="color:var(--text-muted)">Transportasi Signaling</span>
+                <span class="badge badge-primary">Socket.IO WSS</span>
+              </div>
+              <div class="switch-row">
+                <span style="color:var(--text-muted)">Kredensial TURN</span>
+                <span class="badge badge-success">HMAC-SHA1 Sementara</span>
+              </div>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <script src="/js/config.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/js/settings.js"></script>
+</body>
+</html>

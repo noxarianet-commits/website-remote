@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>REMOTS Admin — Dasbor Pemantauan Real-Time</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-header">
+        <img src="/assets/logo.svg" alt="REMOTS" />
+        <div>
+          <div class="sidebar-brand-title">REMOTS</div>
+          <div class="sidebar-brand-sub">Konsol Administrator</div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <a href="/index.html" class="nav-item" data-nav="dashboard"><i data-lucide="layout-dashboard"></i><span>Dasbor</span></a>
+        <a href="/pages/devices.html" class="nav-item" data-nav="devices"><i data-lucide="smartphone"></i><span>Perangkat</span></a>
+        <a href="/pages/sessions.html" class="nav-item" data-nav="sessions"><i data-lucide="cast"></i><span>Sesi Aktif</span></a>
+        <a href="/pages/logs.html" class="nav-item" data-nav="logs"><i data-lucide="history"></i><span>Log Koneksi</span></a>
+        <a href="/pages/security.html" class="nav-item" data-nav="security"><i data-lucide="shield-check"></i><span>Keamanan</span></a>
+        <a href="/pages/settings.html" class="nav-item" data-nav="settings"><i data-lucide="settings"></i><span>Pengaturan</span></a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="admin-chip">
+          <div class="admin-avatar" id="adminAvatar">AD</div>
+          <div style="min-width:0">
+            <div id="adminUsernameDisplay" style="font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Administrator</div>
+            <div style="font-size:11px;color:var(--text-muted)">Terautentikasi</div>
+          </div>
+        </div>
+        <button id="logoutBtn" class="btn btn-secondary btn-sm btn-full">
+          <i data-lucide="log-out" style="width:14px;height:14px"></i>
+          <span>Keluar</span>
+        </button>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="mobileMenuBtn" class="icon-btn mobile-only" aria-label="Menu">
+            <i data-lucide="menu" style="width:18px;height:18px"></i>
+          </button>
+          <div>
+            <h1 class="topbar-title">Dasbor Pemantauan Real-Time</h1>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <span
+            id="realtimeStatusPill"
+            class="badge badge-neutral"
+            data-online-label="Langsung"
+            data-offline-label="Terputus"
+          ><span class="badge-dot"></span>Menghubungkan</span>
+          <button id="refreshDashboardBtn" class="btn btn-secondary btn-sm">
+            <i data-lucide="refresh-cw" style="width:14px;height:14px"></i>
+            <span>Muat Ulang</span>
+          </button>
+          <button id="themeToggleBtn" class="icon-btn" title="Ubah Mode Gelap/Terang" aria-label="Ubah tema">
+            <i data-lucide="moon" style="width:17px;height:17px"></i>
+          </button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- Peringatan Keamanan Dinamis -->
+        <div id="securityAlertBanner" class="alert-banner-warn" style="display:none">
+          <div style="display:flex;align-items:center;gap:10px">
+            <i data-lucide="shield-alert" style="width:18px;height:18px"></i>
+            <span id="securityAlertText">Terdapat aktivitas peringatan keamanan dalam 24 jam terakhir.</span>
+          </div>
+          <a href="/pages/security.html" class="btn btn-secondary btn-sm">Periksa Log Keamanan</a>
+        </div>
+
+        <!-- Ringkasan Metrik -->
+        <section class="stats-grid" id="statsGrid">
+          <div class="stat-card"><div><div class="stat-label">Total Perangkat</div><div class="stat-value" id="mTotalDevices">—</div></div><div class="stat-icon"><i data-lucide="smartphone"></i></div></div>
+          <div class="stat-card"><div><div class="stat-label">Perangkat Online</div><div class="stat-value" id="mOnlineDevices">—</div></div><div class="stat-icon success"><i data-lucide="wifi"></i></div></div>
+          <div class="stat-card"><div><div class="stat-label">Perangkat Offline</div><div class="stat-value" id="mOfflineDevices">—</div></div><div class="stat-icon warning"><i data-lucide="wifi-off"></i></div></div>
+          <div class="stat-card"><div><div class="stat-label">Perangkat Diblokir</div><div class="stat-value" id="mBlockedDevices">—</div></div><div class="stat-icon danger"><i data-lucide="ban"></i></div></div>
+          <div class="stat-card"><div><div class="stat-label">Sesi Aktif</div><div class="stat-value" id="mActiveSessions">—</div></div><div class="stat-icon info"><i data-lucide="cast"></i></div></div>
+          <div class="stat-card"><div><div class="stat-label">Total Koneksi</div><div class="stat-value" id="mTotalConnections">—</div></div><div class="stat-icon"><i data-lucide="activity"></i></div></div>
+        </section>
+
+        <!-- Peta Titik Lokasi Perangkat Real-Time -->
+        <section class="card" style="margin-bottom:24px">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Peta Titik Lokasi Perangkat Real-Time</h2>
+              <div class="telemetry-sub" id="mapSummaryText">Memuat koordinat lokasi perangkat...</div>
+            </div>
+            <div class="toolbar-group">
+              <div class="map-legend">
+                <span class="legend-item"><span class="legend-dot" style="background:#7c3aed"></span>Sesi Aktif</span>
+                <span class="legend-item"><span class="legend-dot" style="background:#16a34a"></span>Online</span>
+                <span class="legend-item"><span class="legend-dot" style="background:#64748b"></span>Offline</span>
+                <span class="legend-item"><span class="legend-dot" style="background:#dc2626"></span>Diblokir</span>
+              </div>
+              <button id="fitMapBoundsBtn" class="btn btn-secondary btn-sm">
+                <i data-lucide="crosshair" style="width:14px;height:14px"></i>
+                <span>Lihat Semua Titik</span>
+              </button>
+            </div>
+          </div>
+          <div class="card-body" style="padding:14px">
+            <div id="deviceMap" class="map-container"></div>
+          </div>
+        </section>
+
+        <!-- Tabel Detail Lengkap Perangkat, IP, Lokasi & Jaringan -->
+        <section class="card" style="margin-bottom:24px">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Pemantauan Detail Perangkat, IP, Lokasi & Jaringan</h2>
+              <div class="telemetry-sub">Pembaruan otomatis secara real-time untuk mencegah akses tidak sah</div>
+            </div>
+            <div class="toolbar-group">
+              <input
+                id="dashDeviceSearch"
+                type="search"
+                class="input"
+                style="width:240px"
+                placeholder="Cari nama, IP, kota, ISP..."
+              />
+              <select id="dashDeviceFilter" class="select" style="width:155px">
+                <option value="all">Semua Status</option>
+                <option value="online">Online</option>
+                <option value="session">Sesi Aktif</option>
+                <option value="offline">Offline</option>
+                <option value="blocked">Diblokir</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Perangkat & OS</th>
+                  <th>Status & Izin</th>
+                  <th>Alamat IP (Publik / Lokal)</th>
+                  <th>Lokasi & Koordinat</th>
+                  <th>Jaringan & ISP</th>
+                  <th>Aktivitas Terakhir</th>
+                  <th>Tindakan Cepat</th>
+                </tr>
+              </thead>
+              <tbody id="dashDevicesBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Sesi Remote Aktif Saat Ini -->
+        <section class="card" style="margin-bottom:24px">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Sesi Remote Sedang Berlangsung</h2>
+              <div class="telemetry-sub">Pantau siapa mengendalikan siapa beserta IP dan durasinya</div>
+            </div>
+            <span id="dashActiveSessionBadge" class="badge badge-primary">0 sesi aktif</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID Sesi</th>
+                  <th>Pengendali (Controller)</th>
+                  <th>Target</th>
+                  <th>Hak Akses</th>
+                  <th>Durasi</th>
+                  <th>Mulai Sesi</th>
+                  <th>Pengamanan</th>
+                </tr>
+              </thead>
+              <tbody id="dashActiveSessionsBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Analitik & Status Server -->
+        <section class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Analitik Koneksi (7 Hari Terakhir)</h2>
+              <span class="badge badge-primary">Sesi Harian</span>
+            </div>
+            <div class="card-body" id="analyticsContainer">
+              <div class="skeleton" style="height:190px;width:100%"></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Status Server & Kesehatan Sistem</h2>
+              <span id="serverHealthBadge" class="badge badge-neutral">Memeriksa</span>
+            </div>
+            <div class="card-body" id="serverStatusBody">
+              <div class="skeleton" style="height:150px;width:100%"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Log Aktivitas & Keamanan Terbaru -->
+        <section class="card">
+          <div class="card-header">
+            <h2 class="card-title">Log Aktivitas & Keamanan Terbaru</h2>
+            <a href="/pages/security.html" class="btn btn-secondary btn-sm">Lihat Semua Log Keamanan</a>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Aktivitas</th>
+                  <th>Pelaku / Perangkat</th>
+                  <th>Tingkat Keparahan</th>
+                  <th>Alamat IP</th>
+                  <th>Waktu Kejadian</th>
+                </tr>
+              </thead>
+              <tbody id="recentActivityBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Modal Detail Lengkap Perangkat -->
+  <div id="dashDetailBackdrop" class="modal-backdrop">
+    <div class="modal" style="max-width:660px">
+      <div class="modal-header">
+        <h3 class="card-title" id="dashDetailTitle">Detail Telemetri Perangkat</h3>
+        <button id="closeDashDetailBtn" class="icon-btn" aria-label="Tutup">✕</button>
+      </div>
+      <div class="modal-body" id="dashDetailBody"></div>
+      <div class="modal-footer" id="dashDetailFooter"></div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="/js/config.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/js/dashboard.js"></script>
+</body>
+</html>
