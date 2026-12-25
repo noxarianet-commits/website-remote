@@ -1,4 +1,7 @@
 const prisma = require('../config/prisma');
+const { AppError } = require('../utils/errors');
+const { recordAuditLog } = require('../services/audit.service');
+const { extractClientIp } = require('../services/telemetry.service');
 
 async function listLogs(req, res, next) {
   try {
@@ -122,8 +125,50 @@ async function listSecurityLogs(req, res, next) {
   }
 }
 
+async function deleteConnectionLog(req, res, next) {
+  try {
+    const { id } = req.params;
+    const existing = await prisma.connectionLog.findUnique({ where: { id } });
+    if (!existing) {
+      throw new AppError('Log koneksi tidak ditemukan', 404, 'LOG_NOT_FOUND');
+    }
+
+    await prisma.connectionLog.delete({ where: { id } });
+    await recordAuditLog({
+      actorType: 'ADMIN',
+      actorId: req.admin.id,
+      adminId: req.admin.id,
+      action: 'CONNECTION_LOG_DELETED',
+      severity: 'WARNING',
+      ipAddress: extractClientIp(req),
+      metadata: { logId: id },
+    });
+
+    return res.json({ success: true, data: { deleted: true } });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function deleteSecurityLog(req, res, next) {
+  try {
+    const { id } = req.params;
+    const existing = await prisma.auditLog.findUnique({ where: { id } });
+    if (!existing) {
+      throw new AppError('Log audit tidak ditemukan', 404, 'LOG_NOT_FOUND');
+    }
+
+    await prisma.auditLog.delete({ where: { id } });
+    return res.json({ success: true, data: { deleted: true } });
+  } catch (err) {
+    return next(err);
+  }
+}
+
 module.exports = {
   listLogs,
   listConnectionLogs,
   listSecurityLogs,
+  deleteConnectionLog,
+  deleteSecurityLog,
 };

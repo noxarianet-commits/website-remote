@@ -95,12 +95,12 @@
   }
 
   async function loadSecurityLogs() {
-    logsBody.innerHTML = renderSkeletonRows(5, 5);
+    logsBody.innerHTML = renderSkeletonRows(6, 5);
     try {
       const sev = severityFilter.value;
       const { logs } = await window.RemotsApi.get(`/logs/security?severity=${encodeURIComponent(sev)}&limit=30`);
       if (!logs || logs.length === 0) {
-        logsBody.innerHTML = `<tr><td colspan="5">${renderEmptyState('Belum ada log keamanan', '')}</td></tr>`;
+        logsBody.innerHTML = `<tr><td colspan="6">${renderEmptyState('Belum ada log keamanan', '')}</td></tr>`;
         refreshIcons();
         return;
       }
@@ -114,15 +114,36 @@
               <td>${escapeHtml(actor)}</td>
               <td class="mono" style="font-size:12px">${escapeHtml(l.ipAddress || '—')}</td>
               <td>${escapeHtml(formatDate(l.createdAt))}</td>
+              <td><button type="button" class="btn btn-outline-danger btn-sm" data-del-sec-log="${escapeHtml(l.id)}">Hapus</button></td>
             </tr>
           `;
         })
         .join('');
       refreshIcons();
     } catch (err) {
-      logsBody.innerHTML = `<tr><td colspan="5" style="color:var(--danger)">${escapeHtml(err.message)}</td></tr>`;
+      logsBody.innerHTML = `<tr><td colspan="6" style="color:var(--danger)">${escapeHtml(err.message)}</td></tr>`;
     }
   }
+
+  logsBody.addEventListener('click', async (e) => {
+    const btn = e.target.closest('button[data-del-sec-log]');
+    if (!btn) return;
+    const ok = await confirmDialog({
+      title: 'Hapus Log Audit Keamanan',
+      message: 'Hapus catatan log audit ini dari sistem?',
+      confirmText: 'Hapus',
+      cancelText: 'Batal',
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      await window.RemotsApi.delete(`/logs/security/${btn.dataset.delSecLog}`);
+      showToast('Log audit dihapus', 'success');
+      loadSecurityLogs();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  });
 
   document.getElementById('changePasswordForm').addEventListener('submit', async (e) => {
     e.preventDefault();

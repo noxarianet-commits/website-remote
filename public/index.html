@@ -90,12 +90,12 @@
           <div class="stat-card"><div><div class="stat-label">Total Koneksi</div><div class="stat-value" id="mTotalConnections">—</div></div><div class="stat-icon"><i data-lucide="activity"></i></div></div>
         </section>
 
-        <!-- Peta Titik Lokasi Perangkat Real-Time -->
+        <!-- Peta Dunia Pelacakan Lokasi Perangkat Real-Time -->
         <section class="card" style="margin-bottom:24px">
           <div class="card-header">
             <div>
-              <h2 class="card-title">Peta Titik Lokasi Perangkat Real-Time</h2>
-              <div class="telemetry-sub" id="mapSummaryText">Memuat koordinat lokasi perangkat...</div>
+              <h2 class="card-title">Peta Dunia Pelacakan Lokasi Perangkat</h2>
+              <div class="telemetry-sub" id="mapSummaryText">Memuat titik koordinat perangkat di peta dunia...</div>
             </div>
             <div class="toolbar-group">
               <div class="map-legend">
@@ -104,52 +104,62 @@
                 <span class="legend-item"><span class="legend-dot" style="background:#64748b"></span>Offline</span>
                 <span class="legend-item"><span class="legend-dot" style="background:#dc2626"></span>Diblokir</span>
               </div>
+              <button id="worldViewBtn" class="btn btn-secondary btn-sm">
+                <i data-lucide="globe" style="width:14px;height:14px"></i>
+                <span>Peta Dunia</span>
+              </button>
               <button id="fitMapBoundsBtn" class="btn btn-secondary btn-sm">
                 <i data-lucide="crosshair" style="width:14px;height:14px"></i>
-                <span>Lihat Semua Titik</span>
+                <span>Fokus Perangkat</span>
               </button>
             </div>
           </div>
           <div class="card-body" style="padding:14px">
             <div id="deviceMap" class="map-container"></div>
+            <div id="mapQuickBar" class="map-quick-bar"></div>
           </div>
         </section>
 
-        <!-- Tabel Detail Lengkap Perangkat, IP, Lokasi & Jaringan -->
+        <!-- Manajemen CRUD Perangkat, Aktivasi User, IP, Lokasi & Jaringan -->
         <section class="card" style="margin-bottom:24px">
           <div class="card-header">
             <div>
-              <h2 class="card-title">Pemantauan Detail Perangkat, IP, Lokasi & Jaringan</h2>
-              <div class="telemetry-sub">Pembaruan otomatis secara real-time untuk mencegah akses tidak sah</div>
+              <h2 class="card-title">Manajemen Perangkat, Aktivasi User & Lokasi</h2>
+              <div class="telemetry-sub">Tambah, edit, aktifkan/nonaktifkan, lacak di peta dunia, lihat data & hapus log per user langsung dari web</div>
             </div>
             <div class="toolbar-group">
               <input
                 id="dashDeviceSearch"
                 type="search"
                 class="input"
-                style="width:240px"
-                placeholder="Cari nama, IP, kota, ISP..."
+                style="width:220px"
+                placeholder="Cari nama, IP, negara, kota, ISP..."
               />
-              <select id="dashDeviceFilter" class="select" style="width:155px">
+              <select id="dashDeviceFilter" class="select" style="width:150px">
                 <option value="all">Semua Status</option>
                 <option value="online">Online</option>
                 <option value="session">Sesi Aktif</option>
                 <option value="offline">Offline</option>
                 <option value="blocked">Diblokir</option>
+                <option value="inactive">Nonaktif</option>
               </select>
+              <button id="openCreateDeviceBtn" class="btn btn-primary btn-sm">
+                <i data-lucide="plus" style="width:14px;height:14px"></i>
+                <span>Tambah Perangkat</span>
+              </button>
             </div>
           </div>
           <div class="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>Perangkat & OS</th>
-                  <th>Status & Izin</th>
+                  <th>Perangkat & User</th>
+                  <th>Status, Aktivasi & Izin</th>
                   <th>Alamat IP (Publik / Lokal)</th>
-                  <th>Lokasi & Koordinat</th>
+                  <th>Lokasi Dunia & Koordinat</th>
                   <th>Jaringan & ISP</th>
-                  <th>Aktivitas Terakhir</th>
-                  <th>Tindakan Cepat</th>
+                  <th>Terakhir Aktif & Daftar</th>
+                  <th>Tindakan CRUD</th>
                 </tr>
               </thead>
               <tbody id="dashDevicesBody"></tbody>
@@ -222,6 +232,7 @@
                   <th>Tingkat Keparahan</th>
                   <th>Alamat IP</th>
                   <th>Waktu Kejadian</th>
+                  <th>Aksi</th>
                 </tr>
               </thead>
               <tbody id="recentActivityBody"></tbody>
@@ -232,15 +243,69 @@
     </div>
   </div>
 
-  <!-- Modal Detail Lengkap Perangkat -->
+  <!-- Modal Detail Lengkap, Status Aktivasi & Log Per User -->
   <div id="dashDetailBackdrop" class="modal-backdrop">
-    <div class="modal" style="max-width:660px">
+    <div class="modal" style="max-width:840px">
       <div class="modal-header">
-        <h3 class="card-title" id="dashDetailTitle">Detail Telemetri Perangkat</h3>
+        <h3 class="card-title" id="dashDetailTitle">Detail Data User, Aktivasi & Log Perangkat</h3>
         <button id="closeDashDetailBtn" class="icon-btn" aria-label="Tutup">✕</button>
       </div>
       <div class="modal-body" id="dashDetailBody"></div>
-      <div class="modal-footer" id="dashDetailFooter"></div>
+      <div class="modal-footer" id="dashDetailFooter" style="flex-wrap:wrap"></div>
+    </div>
+  </div>
+
+  <!-- Modal Tambah / Edit Perangkat (CRUD) -->
+  <div id="dashDeviceFormBackdrop" class="modal-backdrop">
+    <div class="modal" style="max-width:540px">
+      <div class="modal-header">
+        <h3 class="card-title" id="dashDeviceFormTitle">Tambah Perangkat Baru</h3>
+        <button id="closeDeviceFormBtn" class="icon-btn" aria-label="Tutup">✕</button>
+      </div>
+      <form id="dashDeviceForm">
+        <div class="modal-body" style="display:grid;gap:12px">
+          <input type="hidden" id="formDeviceId" />
+          <div class="form-group" style="margin-bottom:0">
+            <label class="form-label" for="formDeviceName">Nama Perangkat / User</label>
+            <input id="formDeviceName" type="text" class="input" required minlength="2" maxlength="120" placeholder="Contoh: HP Operasional Jakarta" />
+          </div>
+          <div class="grid-2" style="gap:12px">
+            <div class="form-group" style="margin-bottom:0">
+              <label class="form-label" for="formDeviceManufacturer">Merek (Manufacturer)</label>
+              <input id="formDeviceManufacturer" type="text" class="input" required minlength="2" maxlength="80" placeholder="Xiaomi / Samsung" />
+            </div>
+            <div class="form-group" style="margin-bottom:0">
+              <label class="form-label" for="formDeviceModel">Model Perangkat</label>
+              <input id="formDeviceModel" type="text" class="input" required minlength="1" maxlength="80" placeholder="Redmi Note 12" />
+            </div>
+          </div>
+          <div class="grid-2" style="gap:12px">
+            <div class="form-group" style="margin-bottom:0">
+              <label class="form-label" for="formDeviceAndroid">Versi Android</label>
+              <input id="formDeviceAndroid" type="text" class="input" required maxlength="32" placeholder="13" />
+            </div>
+            <div class="form-group" style="margin-bottom:0">
+              <label class="form-label" for="formDeviceAppVersion">Versi Aplikasi</label>
+              <input id="formDeviceAppVersion" type="text" class="input" required maxlength="32" placeholder="1.0.0" />
+            </div>
+          </div>
+          <div class="form-group" style="margin-bottom:0" id="formDeviceKeyGroup">
+            <label class="form-label" for="formDeviceKey">Device Key (Opsional — otomatis dibuat jika kosong)</label>
+            <input id="formDeviceKey" type="text" class="input mono" maxlength="128" placeholder="Kosongkan untuk generate otomatis" />
+          </div>
+          <label class="switch-row" style="padding:8px 12px;border:1px solid var(--border);border-radius:var(--radius-sm);cursor:pointer">
+            <div>
+              <div style="font-weight:600">Status Aktivasi Perangkat Aktif</div>
+              <div class="telemetry-sub">Jika dimatikan, token sesi perangkat dicabut dan tidak bisa menerima remote</div>
+            </div>
+            <input id="formDeviceActive" type="checkbox" checked style="width:18px;height:18px;accent-color:var(--primary)" />
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button type="button" id="cancelDeviceFormBtn" class="btn btn-secondary">Batal</button>
+          <button type="submit" id="saveDeviceFormBtn" class="btn btn-primary">Simpan Data</button>
+        </div>
+      </form>
     </div>
   </div>
 

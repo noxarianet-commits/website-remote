@@ -290,29 +290,243 @@ async function listDevices(req, res, next) {
   }
 }
 
-async function getDeviceById(req, res, next) {
+async function createDeviceByAdmin(req, res, next) {
   try {
-    const device = await prisma.device.findUnique({
-      where: { id: req.params.id },
+    const {
+      deviceKey,
+      deviceName,
+      manufacturer,
+      model,
+      androidVersion,
+      appVersion,
+      isActive,
+    } = req.body;
+
+    const resolvedKey = deviceKey || `manual-${crypto.randomUUID()}`;
+    const existing = await prisma.device.findUnique({ where: { deviceKey: resolvedKey } });
+    if (existing) {
+      throw new AppError('Device Key sudah terdaftar', 409, 'DEVICE_KEY_EXISTS');
+    }
+
+    const device = await prisma.device.create({
+      data: {
+        deviceKey: resolvedKey,
+        deviceName,
+        manufacturer,
+        model,
+        androidVersion,
+        appVersion,
+        isOnline: false,
+        isActive,
+        permission: { create: {} },
+      },
       include: {
         permission: true,
-        blocks: { orderBy: { blockedAt: 'desc' }, take: 5 },
-        controllerSessions: {
-          orderBy: { startedAt: 'desc' },
-          take: 5,
-          include: { target: { select: { id: true, deviceName: true, model: true } } },
-        },
-        targetSessions: {
-          orderBy: { startedAt: 'desc' },
-          take: 5,
-          include: { controller: { select: { id: true, deviceName: true, model: true } } },
+        blocks: { where: { isActive: true }, take: 1, orderBy: { blockedAt: 'desc' } },
+        _count: {
+          select: {
+            controllerSessions: { where: { status: 'ACTIVE' } },
+            targetSessions: { where: { status: 'ACTIVE' } },
+          },
         },
       },
     });
 
+    await recordAuditLog({
+      actorType: 'ADMIN',
+      actorId: req.admin.id,
+      adminId: req.admin.id,
+      deviceId: device.id,
+      action: 'DEVICE_CREATED_BY_ADMIN',
+      severity: 'INFO',
+      ipAddress: extractClientIp(req),
+      metadata: { deviceName, manufacturer, model, isActive },
+    });
+
+    emitToAdmins('device:registered', { device });
+
+    return res.status(201).json({ success: true, data: { device } });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function clearMyActivity(req, res, next) {
+  try {
+    const deviceId = req.device.id;
+
+    const deleted = await prisma.$transaction(async (tx) => {
+      const connRes = await tx.connectionLog.deleteMany({
+        where: {
+          AND: [
+            { OR: [{ controllerDeviceId: deviceId }, { targetDeviceId: deviceId }] },
+            { OR: [{ sessionId: null }, { session: { status: { not: 'ACTIVE' } } }] },
+          ],
+        },
+      });
+      const sessRes = await tx.remoteSession.deleteMany({
+        where: {
+          status: { not: 'ACTIVE' },
+          OR: [{ controllerDeviceId: deviceId }, { targetDeviceId: deviceId }],
+        },
+      });
+      const auditRes = await tx.auditLog.deleteMany({
+        where: { deviceId },
+      });
+
+      return {
+        deletedConnections: connRes.count,
+        deletedSessions: sessRes.count,
+        deletedAudit: auditRes.count,
+      };
+    });
+
+    emitToAdmins('device:activity-cleared', { deviceId });
+    return res.json({ success: true, data: deleted });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function getDeviceById(req, res, next) {
+  try {
+    const { id } = req.params;
+    const [device, connectionLogs, auditLogs] = await Promise.all([
+      prisma.device.findUnique({
+        where: { id },
+        include: {
+          permission: true,
+          blocks: { orderBy: { blockedAt: 'desc' }, take: 10 },
+          connectionCodes: {
+            orderBy: { createdAt: 'desc' },
+            take: 10,
+            select: {
+              id: true,
+              code: true,
+              expiresAt: true,
+              usedAt: true,
+              isRevoked: true,
+              createdAt: true,
+            },
+          },
+          sessions: {
+            orderBy: { createdAt: 'desc' },
+            take: 5,
+            select: {
+              id: true,
+              ipAddress: true,
+              createdAt: true,
+              expiresAt: true,
+              revokedAt: true,
+            },
+          },
+          controllerSessions: {
+            orderBy: { startedAt: 'desc' },
+            take: 10,
+            include: { target: { select: { id: true, deviceName: true, model: true } } },
+          },
+          targetSessions: {
+            orderBy: { startedAt: 'desc' },
+            take: 10,
+            include: { controller: { select: { id: true, deviceName: true, model: true } } },
+          },
+          _count: {
+            select: {
+              sessions: true,
+              connectionCodes: true,
+              controllerSessions: true,
+              targetSessions: true,
+              controllerLogs: true,
+              targetLogs: true,
+              auditLogs: true,
+            },
+          },
+        },
+      }),
+      prisma.connectionLog.findMany({
+        where: { OR: [{ controllerDeviceId: id }, { targetDeviceId: id }] },
+        include: {
+          controller: { select: { id: true, deviceName: true, model: true } },
+          target: { select: { id: true, deviceName: true, model: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 25,
+      }),
+      prisma.auditLog.findMany({
+        where: { deviceId: id },
+        include: { admin: { select: { id: true, username: true } } },
+        orderBy: { createdAt: 'desc' },
+        take: 25,
+      }),
+    ]);
+
     if (!device) {
       throw new AppError('Device not found', 404, 'DEVICE_NOT_FOUND');
     }
+
+    return res.json({ success: true, data: { device, connectionLogs, auditLogs } });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function updateDeviceByAdmin(req, res, next) {
+  try {
+    const { id } = req.params;
+    const existing = await prisma.device.findUnique({ where: { id } });
+    if (!existing) {
+      throw new AppError('Device not found', 404, 'DEVICE_NOT_FOUND');
+    }
+
+    const updateData = {};
+    for (const key of ['deviceName', 'manufacturer', 'model', 'androidVersion', 'appVersion', 'isActive']) {
+      if (req.body[key] !== undefined) {
+        updateData[key] = req.body[key];
+      }
+    }
+
+    const deactivating = updateData.isActive === false && existing.isActive;
+    if (deactivating) {
+      updateData.isOnline = false;
+    }
+
+    const device = await prisma.device.update({
+      where: { id },
+      data: updateData,
+      include: {
+        permission: true,
+        blocks: { where: { isActive: true }, take: 1, orderBy: { blockedAt: 'desc' } },
+        _count: {
+          select: {
+            controllerSessions: { where: { status: 'ACTIVE' } },
+            targetSessions: { where: { status: 'ACTIVE' } },
+          },
+        },
+      },
+    });
+
+    if (deactivating) {
+      await prisma.deviceSession.updateMany({
+        where: { deviceId: id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      await terminateDeviceSessions(id, 'Perangkat dinonaktifkan oleh administrator', req.admin.username);
+      await disconnectDeviceSockets(id, 'DEVICE_DEACTIVATED');
+      emitToAdmins('device:offline', { id, deviceName: device.deviceName });
+    }
+
+    await recordAuditLog({
+      actorType: 'ADMIN',
+      actorId: req.admin.id,
+      adminId: req.admin.id,
+      deviceId: id,
+      action: 'DEVICE_UPDATED_BY_ADMIN',
+      severity: deactivating ? 'WARNING' : 'INFO',
+      ipAddress: extractClientIp(req),
+      metadata: updateData,
+    });
+
+    emitToAdmins('device:telemetry', { device });
 
     return res.json({ success: true, data: { device } });
   } catch (err) {
@@ -486,6 +700,89 @@ async function deactivateDevice(req, res, next) {
   }
 }
 
+async function getDeviceLogs(req, res, next) {
+  try {
+    const { id } = req.params;
+    const existing = await prisma.device.findUnique({ where: { id }, select: { id: true, deviceName: true } });
+    if (!existing) {
+      throw new AppError('Device not found', 404, 'DEVICE_NOT_FOUND');
+    }
+
+    const [connectionLogs, auditLogs] = await Promise.all([
+      prisma.connectionLog.findMany({
+        where: { OR: [{ controllerDeviceId: id }, { targetDeviceId: id }] },
+        include: {
+          controller: { select: { id: true, deviceName: true, model: true } },
+          target: { select: { id: true, deviceName: true, model: true } },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 50,
+      }),
+      prisma.auditLog.findMany({
+        where: { deviceId: id },
+        include: { admin: { select: { id: true, username: true } } },
+        orderBy: { createdAt: 'desc' },
+        take: 50,
+      }),
+    ]);
+
+    return res.json({ success: true, data: { device: existing, connectionLogs, auditLogs } });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function deleteDeviceLogs(req, res, next) {
+  try {
+    const { id } = req.params;
+    const type = req.query.type || 'all';
+    const existing = await prisma.device.findUnique({ where: { id }, select: { id: true, deviceName: true } });
+    if (!existing) {
+      throw new AppError('Device not found', 404, 'DEVICE_NOT_FOUND');
+    }
+
+    let deletedConnections = 0;
+    let deletedAudit = 0;
+
+    if (type === 'all' || type === 'connections') {
+      const resConn = await prisma.connectionLog.deleteMany({
+        where: { OR: [{ controllerDeviceId: id }, { targetDeviceId: id }] },
+      });
+      deletedConnections = resConn.count;
+    }
+
+    if (type === 'all' || type === 'audit') {
+      const resAudit = await prisma.auditLog.deleteMany({
+        where: { deviceId: id },
+      });
+      deletedAudit = resAudit.count;
+    }
+
+    await recordAuditLog({
+      actorType: 'ADMIN',
+      actorId: req.admin.id,
+      adminId: req.admin.id,
+      action: 'DEVICE_LOGS_CLEARED',
+      severity: 'WARNING',
+      ipAddress: extractClientIp(req),
+      metadata: {
+        clearedDeviceId: id,
+        deviceName: existing.deviceName,
+        type,
+        deletedConnections,
+        deletedAudit,
+      },
+    });
+
+    return res.json({
+      success: true,
+      data: { deletedConnections, deletedAudit },
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
 async function deleteDevice(req, res, next) {
   try {
     const { id } = req.params;
@@ -497,6 +794,7 @@ async function deleteDevice(req, res, next) {
     await terminateDeviceSessions(id, 'Device registration removed', req.admin.username);
     await disconnectDeviceSockets(id, 'DEVICE_REMOVED');
     await prisma.device.delete({ where: { id } });
+    emitToAdmins('device:deleted', { id, deviceName: existing.deviceName });
 
     await recordAuditLog({
       actorType: 'ADMIN',
@@ -504,7 +802,7 @@ async function deleteDevice(req, res, next) {
       adminId: req.admin.id,
       action: 'DEVICE_REMOVED',
       severity: 'CRITICAL',
-      ipAddress: req.ip,
+      ipAddress: extractClientIp(req) || req.ip,
       metadata: { deviceKey: existing.deviceKey, deviceName: existing.deviceName },
     });
 
@@ -519,8 +817,13 @@ module.exports = {
   refreshDeviceToken,
   getMyDevice,
   heartbeat,
+  clearMyActivity,
   listDevices,
+  createDeviceByAdmin,
   getDeviceById,
+  updateDeviceByAdmin,
+  getDeviceLogs,
+  deleteDeviceLogs,
   blockDevice,
   unblockDevice,
   deactivateDevice,

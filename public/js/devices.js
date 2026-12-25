@@ -95,6 +95,7 @@
                       ? `<button class="btn btn-secondary btn-sm" data-action="unblock" data-id="${escapeHtml(d.id)}">Buka Blokir</button>`
                       : `<button class="btn btn-outline-danger btn-sm" data-action="block" data-id="${escapeHtml(d.id)}" data-name="${escapeHtml(d.deviceName)}">Blokir</button>`
                   }
+                  <button class="btn btn-danger btn-sm" data-action="delete" data-id="${escapeHtml(d.id)}" data-name="${escapeHtml(d.deviceName)}">Hapus</button>
                 </div>
               </td>
             </tr>
@@ -156,8 +157,9 @@
         ${
           device.isActive
             ? `<button class="btn btn-secondary btn-sm" id="modalDeactivateBtn">Nonaktifkan</button>`
-            : ''
+            : `<button class="btn btn-primary btn-sm" id="modalActivateBtn">Aktifkan Kembali</button>`
         }
+        <button class="btn btn-outline-danger btn-sm" id="modalClearLogsBtn">Hapus Log User</button>
         <button class="btn btn-outline-danger btn-sm" id="modalRemoveBtn">Hapus Pendaftaran</button>
       `;
 
@@ -193,6 +195,28 @@
           loadDevices();
         };
       }
+
+      const activateBtn = document.getElementById('modalActivateBtn');
+      if (activateBtn) {
+        activateBtn.onclick = async () => {
+          await window.RemotsApi.patch(`/devices/${device.id}`, { isActive: true });
+          showToast('Perangkat diaktifkan kembali', 'success');
+          detailBackdrop.classList.remove('open');
+          loadDevices();
+        };
+      }
+
+      document.getElementById('modalClearLogsBtn').onclick = async () => {
+        const ok = await confirmDialog({
+          title: 'Hapus Semua Log Perangkat',
+          message: `Hapus seluruh log koneksi dan audit milik "${device.deviceName}"?`,
+          confirmText: 'Hapus Log',
+          danger: true,
+        });
+        if (!ok) return;
+        await window.RemotsApi.delete(`/devices/${device.id}/logs?type=all`);
+        showToast('Semua log perangkat berhasil dihapus', 'success');
+      };
 
       document.getElementById('modalRemoveBtn').onclick = async () => {
         const ok = await confirmDialog({
@@ -246,6 +270,21 @@
       try {
         await window.RemotsApi.patch(`/devices/${id}/unblock`, {});
         showToast('Blokir perangkat dibuka', 'success');
+        loadDevices();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    } else if (action === 'delete') {
+      const ok = await confirmDialog({
+        title: 'Hapus Permanen Perangkat',
+        message: `Hapus "${name}" beserta seluruh data sesi dan log koneksinya?`,
+        confirmText: 'Hapus Permanen',
+        danger: true,
+      });
+      if (!ok) return;
+      try {
+        await window.RemotsApi.delete(`/devices/${id}`);
+        showToast('Perangkat berhasil dihapus', 'success');
         loadDevices();
       } catch (err) {
         showToast(err.message, 'error');

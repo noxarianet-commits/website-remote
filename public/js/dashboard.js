@@ -28,19 +28,38 @@
   const activeSessionsBody = document.getElementById('dashActiveSessionsBody');
   const activeSessionBadge = document.getElementById('dashActiveSessionBadge');
   const mapSummaryText = document.getElementById('mapSummaryText');
+  const mapQuickBar = document.getElementById('mapQuickBar');
   const searchInput = document.getElementById('dashDeviceSearch');
   const statusFilter = document.getElementById('dashDeviceFilter');
   const securityBanner = document.getElementById('securityAlertBanner');
   const securityAlertText = document.getElementById('securityAlertText');
+
   const detailBackdrop = document.getElementById('dashDetailBackdrop');
+  const detailTitle = document.getElementById('dashDetailTitle');
   const detailBody = document.getElementById('dashDetailBody');
   const detailFooter = document.getElementById('dashDetailFooter');
+
+  const deviceFormBackdrop = document.getElementById('dashDeviceFormBackdrop');
+  const deviceForm = document.getElementById('dashDeviceForm');
+  const deviceFormTitle = document.getElementById('dashDeviceFormTitle');
+  const formDeviceId = document.getElementById('formDeviceId');
+  const formDeviceName = document.getElementById('formDeviceName');
+  const formDeviceManufacturer = document.getElementById('formDeviceManufacturer');
+  const formDeviceModel = document.getElementById('formDeviceModel');
+  const formDeviceAndroid = document.getElementById('formDeviceAndroid');
+  const formDeviceAppVersion = document.getElementById('formDeviceAppVersion');
+  const formDeviceKeyGroup = document.getElementById('formDeviceKeyGroup');
+  const formDeviceKey = document.getElementById('formDeviceKey');
+  const formDeviceActive = document.getElementById('formDeviceActive');
+  const saveDeviceFormBtn = document.getElementById('saveDeviceFormBtn');
 
   let cachedDevices = [];
   let cachedSessions = [];
   let mapInstance = null;
   let markersLayer = null;
   const markerById = new Map();
+  let activeModalDeviceId = null;
+  let activeModalTab = 'info';
 
   function formatIdDate(iso) {
     if (!iso) return '—';
@@ -70,6 +89,11 @@
     return '<span class="badge badge-info">INFO</span>';
   }
 
+  function activationBadge(d) {
+    if (d.isActive) return '<span class="badge badge-success">Teraktivasi (Aktif)</span>';
+    return '<span class="badge badge-neutral">Aktivasi Nonaktif</span>';
+  }
+
   function deviceStatusBadge(d) {
     const activeCount = (d._count?.controllerSessions || 0) + (d._count?.targetSessions || 0);
     if (d.isBlocked) return '<span class="badge badge-danger"><span class="badge-dot"></span>Diblokir</span>';
@@ -89,7 +113,12 @@
 
   function initMap() {
     if (mapInstance || typeof window.L === 'undefined') return;
-    mapInstance = window.L.map('deviceMap', { zoomControl: true }).setView([-2.5489, 118.0149], 5);
+    mapInstance = window.L.map('deviceMap', {
+      zoomControl: true,
+      minZoom: 2,
+      worldCopyJump: true,
+    }).setView([18, 15], 2);
+
     window.L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
       subdomains: 'abcd',
       maxZoom: 19,
@@ -98,10 +127,22 @@
     markersLayer = window.L.layerGroup().addTo(mapInstance);
   }
 
+  function focusDeviceOnMap(deviceId, zoom = 13) {
+    const marker = markerById.get(deviceId);
+    if (marker && mapInstance) {
+      mapInstance.setView(marker.getLatLng(), zoom, { animate: true });
+      marker.openPopup();
+      document.getElementById('deviceMap').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return true;
+    }
+    showToast('Perangkat ini belum memiliki titik koordinat di peta.', 'info');
+    return false;
+  }
+
   function renderMapMarkers(devices) {
     initMap();
     if (!mapInstance || !markersLayer) {
-      mapSummaryText.textContent = 'Peta gagal dimuat (periksa koneksi internet untuk tile OpenStreetMap).';
+      mapSummaryText.textContent = 'Peta gagal dimuat (periksa koneksi internet untuk tile peta dunia).';
       return;
     }
 
@@ -123,18 +164,24 @@
         fillOpacity: 0.95,
       });
 
-      const locLabel = [d.locationCity, d.locationRegion, d.locationCountry].filter(Boolean).join(', ') || 'Tidak diketahui';
-      const netLabel = [d.networkType, d.networkName, d.isp].filter(Boolean).join(' • ') || 'Belum ada info jaringan';
+      const locLabel =
+        [d.locationCity, d.locationRegion, d.locationCountry].filter(Boolean).join(', ') || 'Tidak diketahui';
+      const netLabel =
+        [d.networkType, d.networkName, d.isp].filter(Boolean).join(' • ') || 'Belum ada info jaringan';
       const popupHtml = `
-        <div style="min-width:220px;font-family:Inter,sans-serif;font-size:12.5px;line-height:1.45">
-          <div style="font-weight:700;font-size:14px;margin-bottom:4px">${escapeHtml(d.deviceName)}</div>
+        <div style="min-width:240px;font-family:Inter,sans-serif;font-size:12.5px;line-height:1.5">
+          <div style="font-weight:700;font-size:14px;margin-bottom:2px">${escapeHtml(d.deviceName)}</div>
           <div style="color:#475569;margin-bottom:6px">${escapeHtml(d.manufacturer)} ${escapeHtml(d.model)} • Android ${escapeHtml(d.androidVersion)}</div>
+          <div><strong>Aktivasi:</strong> ${d.isActive ? 'Aktif' : 'Nonaktif'} ${d.isBlocked ? '(Diblokir)' : ''}</div>
           <div><strong>IP Publik:</strong> <code>${escapeHtml(d.lastIp || '—')}</code></div>
           <div><strong>IP Lokal:</strong> <code>${escapeHtml(d.localIp || '—')}</code></div>
           <div><strong>Lokasi:</strong> ${escapeHtml(locLabel)}</div>
           <div><strong>Koordinat:</strong> ${d.latitude.toFixed(5)}, ${d.longitude.toFixed(5)} (${escapeHtml(d.locationSource || 'IP')})</div>
           <div><strong>Jaringan:</strong> ${escapeHtml(netLabel)}</div>
           <div><strong>Terakhir Aktif:</strong> ${escapeHtml(formatIdDate(d.lastActiveAt))}</div>
+          <div style="margin-top:8px;display:flex;gap:6px">
+            <button type="button" class="btn btn-primary btn-sm map-popup-detail-btn" data-id="${escapeHtml(d.id)}">Detail &amp; Log User</button>
+          </div>
         </div>
       `;
 
@@ -143,12 +190,27 @@
       markerById.set(d.id, marker);
     });
 
-    mapSummaryText.textContent = `${withCoords.length} perangkat memiliki titik koordinat di peta • ${localOnlyCount} perangkat berada di jaringan lokal / belum mengirim koordinat.`;
+    const countries = Array.from(new Set(withCoords.map((d) => d.locationCountry).filter(Boolean)));
+    const countryText = countries.length > 0 ? ` (${countries.join(', ')})` : '';
+    mapSummaryText.textContent = `${withCoords.length} perangkat terdeteksi di Peta Dunia${countryText} • ${localOnlyCount} perangkat belum mengirim koordinat GPS/IP publik.`;
 
-    if (withCoords.length > 0 && !mapInstance._hasInitialFit) {
-      const bounds = window.L.latLngBounds(withCoords.map((d) => [d.latitude, d.longitude]));
-      mapInstance.fitBounds(bounds.pad(0.25), { maxZoom: 12 });
-      mapInstance._hasInitialFit = true;
+    if (withCoords.length === 0) {
+      mapQuickBar.innerHTML =
+        '<span class="telemetry-sub">Belum ada perangkat dengan koordinat lokasi di peta dunia.</span>';
+    } else {
+      mapQuickBar.innerHTML = withCoords
+        .slice(0, 12)
+        .map((d) => {
+          const place = [d.locationCity, d.locationCountry].filter(Boolean).join(', ') || 'Koordinat Tersedia';
+          return `
+            <button type="button" class="map-pin-chip" data-map-focus="${escapeHtml(d.id)}" title="Lacak ${escapeHtml(d.deviceName)} di peta">
+              <span class="legend-dot" style="background:${deviceColor(d)}"></span>
+              <span>${escapeHtml(d.deviceName)}</span>
+              <span class="telemetry-sub" style="margin:0">(${escapeHtml(place)})</span>
+            </button>
+          `;
+        })
+        .join('');
     }
   }
 
@@ -161,11 +223,13 @@
       if (filter === 'online' && (!d.isOnline || d.isBlocked || !d.isActive)) return false;
       if (filter === 'offline' && (d.isOnline || d.isBlocked || !d.isActive)) return false;
       if (filter === 'blocked' && !d.isBlocked) return false;
+      if (filter === 'inactive' && d.isActive) return false;
       if (filter === 'session' && activeCount === 0) return false;
 
       if (!q) return true;
       const hay = [
         d.deviceName,
+        d.deviceKey,
         d.manufacturer,
         d.model,
         d.lastIp,
@@ -185,7 +249,7 @@
     });
 
     if (filtered.length === 0) {
-      devicesBody.innerHTML = `<tr><td colspan="7">${renderEmptyState('Belum ada perangkat yang cocok', 'Perangkat Android yang mendaftar atau mengirim heartbeat akan muncul di sini secara otomatis.')}</td></tr>`;
+      devicesBody.innerHTML = `<tr><td colspan="7">${renderEmptyState('Belum ada perangkat yang cocok', 'Tambahkan perangkat baru atau tunggu perangkat Android mendaftar otomatis.')}</td></tr>`;
       refreshIcons();
       return;
     }
@@ -204,9 +268,13 @@
               <div style="font-weight:600">${escapeHtml(d.deviceName)}</div>
               <div class="telemetry-sub">${escapeHtml(d.manufacturer)} ${escapeHtml(d.model)} • Android ${escapeHtml(d.androidVersion)}</div>
               <div class="telemetry-sub mono">App v${escapeHtml(d.appVersion)}${typeof d.batteryLevel === 'number' ? ` • Baterai ${d.batteryLevel}%` : ''}</div>
+              <div class="telemetry-sub mono" title="${escapeHtml(d.deviceKey)}">Key: ${escapeHtml(d.deviceKey.slice(0, 14))}...</div>
             </td>
             <td>
-              ${deviceStatusBadge(d)}
+              <div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center">
+                ${deviceStatusBadge(d)}
+                ${activationBadge(d)}
+              </div>
               <div class="perm-chips">
                 <span class="perm-chip ${perms.mediaProjectionGranted ? 'ok' : ''}">Layar</span>
                 <span class="perm-chip ${perms.accessibilityEnabled ? 'ok' : ''}">Aksesibilitas</span>
@@ -227,21 +295,23 @@
             </td>
             <td>
               <div>${escapeHtml(formatIdDate(d.lastActiveAt))}</div>
-              <div class="telemetry-sub">Terdaftar: ${escapeHtml(formatIdDate(d.registeredAt))}</div>
+              <div class="telemetry-sub">Aktivasi: ${escapeHtml(formatIdDate(d.registeredAt))}</div>
             </td>
             <td>
-              <div class="toolbar-group">
+              <div class="toolbar-group" style="gap:6px">
                 ${
                   hasCoords
-                    ? `<button class="btn btn-secondary btn-sm" data-dash-action="focus" data-id="${escapeHtml(d.id)}" title="Fokus ke titik lokasi di peta">Peta</button>`
+                    ? `<button class="btn btn-secondary btn-sm" data-dash-action="focus" data-id="${escapeHtml(d.id)}" title="Lacak di Peta Dunia">Peta</button>`
                     : ''
                 }
-                <button class="btn btn-secondary btn-sm" data-dash-action="detail" data-id="${escapeHtml(d.id)}">Detail</button>
+                <button class="btn btn-secondary btn-sm" data-dash-action="detail" data-id="${escapeHtml(d.id)}">Detail &amp; Log</button>
+                <button class="btn btn-secondary btn-sm" data-dash-action="edit" data-id="${escapeHtml(d.id)}">Edit</button>
                 ${
                   d.isBlocked
                     ? `<button class="btn btn-secondary btn-sm" data-dash-action="unblock" data-id="${escapeHtml(d.id)}">Buka Blokir</button>`
                     : `<button class="btn btn-outline-danger btn-sm" data-dash-action="block" data-id="${escapeHtml(d.id)}" data-name="${escapeHtml(d.deviceName)}">Blokir</button>`
                 }
+                <button class="btn btn-danger btn-sm" data-dash-action="delete" data-id="${escapeHtml(d.id)}" data-name="${escapeHtml(d.deviceName)}">Hapus</button>
               </div>
             </td>
           </tr>
@@ -338,46 +408,345 @@
     `;
   }
 
-  async function openDeviceDetailModal(deviceId) {
-    detailBody.innerHTML = '<div class="skeleton" style="height:180px"></div>';
+  function openDeviceFormModal(device = null) {
+    if (device) {
+      deviceFormTitle.textContent = `Edit Perangkat: ${device.deviceName}`;
+      formDeviceId.value = device.id;
+      formDeviceName.value = device.deviceName || '';
+      formDeviceManufacturer.value = device.manufacturer || '';
+      formDeviceModel.value = device.model || '';
+      formDeviceAndroid.value = device.androidVersion || '';
+      formDeviceAppVersion.value = device.appVersion || '';
+      formDeviceKey.value = device.deviceKey || '';
+      formDeviceKey.disabled = true;
+      formDeviceKeyGroup.style.opacity = '0.75';
+      formDeviceActive.checked = Boolean(device.isActive);
+      saveDeviceFormBtn.textContent = 'Simpan Perubahan';
+    } else {
+      deviceFormTitle.textContent = 'Tambah Perangkat Baru';
+      formDeviceId.value = '';
+      deviceForm.reset();
+      formDeviceManufacturer.value = 'Xiaomi';
+      formDeviceAndroid.value = '13';
+      formDeviceAppVersion.value = '1.0.0';
+      formDeviceKey.disabled = false;
+      formDeviceKeyGroup.style.opacity = '1';
+      formDeviceActive.checked = true;
+      saveDeviceFormBtn.textContent = 'Tambah Perangkat';
+    }
+    deviceFormBackdrop.classList.add('open');
+  }
+
+  async function openDeviceDetailModal(deviceId, tab = 'info') {
+    activeModalDeviceId = deviceId;
+    activeModalTab = tab;
+    detailBody.innerHTML = '<div class="skeleton" style="height:240px"></div>';
     detailFooter.innerHTML = '';
     detailBackdrop.classList.add('open');
 
     try {
-      const { device } = await window.RemotsApi.get(`/devices/${deviceId}`);
+      const { device, connectionLogs = [], auditLogs = [] } = await window.RemotsApi.get(`/devices/${deviceId}`);
       const perms = device.permission || {};
       const activeSession = [...(device.controllerSessions || []), ...(device.targetSessions || [])].find(
         (s) => s.status === 'ACTIVE'
       );
+      const hasCoords = typeof device.latitude === 'number' && typeof device.longitude === 'number';
+      const fullLocation =
+        [device.locationCity, device.locationRegion, device.locationCountry].filter(Boolean).join(', ') || 'Belum terdeteksi';
+      const totalConnCount = (device._count?.controllerLogs || 0) + (device._count?.targetLogs || 0);
+      const totalAuditCount = device._count?.auditLogs || auditLogs.length;
+
+      detailTitle.textContent = `User & Perangkat: ${device.deviceName}`;
+
+      const codesHtml = (device.connectionCodes || []).length
+        ? (device.connectionCodes || [])
+            .map((c) => {
+              const codeState = c.isRevoked
+                ? 'Dicabut'
+                : c.usedAt
+                ? 'Sudah Dipakai'
+                : new Date(c.expiresAt) < new Date()
+                ? 'Kedaluwarsa'
+                : 'Aktif';
+              return `
+                <div class="switch-row" style="padding:6px 0">
+                  <div>
+                    <span class="mono" style="font-weight:700">${escapeHtml(c.code)}</span>
+                    <span class="badge badge-neutral" style="margin-left:6px">${escapeHtml(codeState)}</span>
+                  </div>
+                  <div class="telemetry-sub">Dibuat: ${escapeHtml(formatIdDate(c.createdAt))}</div>
+                </div>
+              `;
+            })
+            .join('')
+        : '<div class="telemetry-sub">Belum ada kode pairing/aktivasi yang dibuat perangkat ini.</div>';
+
+      const infoTabHtml = `
+        <div class="detail-grid-2">
+          <div class="detail-kv">
+            <div class="detail-kv-label">Identitas Perangkat</div>
+            <div style="font-weight:600">${escapeHtml(device.deviceName)}</div>
+            <div class="telemetry-sub">${escapeHtml(device.manufacturer)} ${escapeHtml(device.model)} • Android ${escapeHtml(device.androidVersion)} (v${escapeHtml(device.appVersion)})</div>
+            <div class="telemetry-sub mono">ID: ${escapeHtml(device.id)}</div>
+            <div class="telemetry-sub mono" style="word-break:break-all">Key: ${escapeHtml(device.deviceKey)}</div>
+          </div>
+          <div class="detail-kv">
+            <div class="detail-kv-label">Status Aktivasi User</div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin:4px 0">${deviceStatusBadge(device)} ${activationBadge(device)}</div>
+            <div class="telemetry-sub">Terdaftar / Aktivasi: ${escapeHtml(formatIdDate(device.registeredAt))}</div>
+            <div class="telemetry-sub">Terakhir Aktif: ${escapeHtml(formatIdDate(device.lastActiveAt))}</div>
+            <div class="telemetry-sub">Total Token Sesi: ${escapeHtml(device._count?.sessions ?? (device.sessions || []).length)}</div>
+          </div>
+          <div class="detail-kv">
+            <div class="detail-kv-label">Pelacakan Lokasi Dunia</div>
+            <div style="font-weight:600">${escapeHtml(fullLocation)}</div>
+            <div class="telemetry-sub mono">Koordinat: ${hasCoords ? `${device.latitude.toFixed(5)}, ${device.longitude.toFixed(5)}` : '—'} (${escapeHtml(device.locationSource || 'IP')})</div>
+            ${
+              hasCoords
+                ? `<button type="button" class="btn btn-secondary btn-sm" id="modalFocusMapBtn" style="margin-top:8px">Lacak di Peta Dunia</button>`
+                : ''
+            }
+          </div>
+          <div class="detail-kv">
+            <div class="detail-kv-label">IP & Jaringan</div>
+            <div class="mono">Publik: ${escapeHtml(device.lastIp || '—')}</div>
+            <div class="mono telemetry-sub">Lokal: ${escapeHtml(device.localIp || '—')}</div>
+            <div class="telemetry-sub">${escapeHtml(device.networkType || '—')}${device.networkName ? ` (${escapeHtml(device.networkName)})` : ''} • ${escapeHtml(device.isp || 'ISP belum terdeteksi')}</div>
+            ${typeof device.batteryLevel === 'number' ? `<div class="telemetry-sub">Baterai: ${device.batteryLevel}%</div>` : ''}
+          </div>
+        </div>
+        <div class="detail-kv" style="margin-top:12px">
+          <div class="detail-kv-label">Izin & Hak Akses Android</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">
+            <span class="badge ${perms.mediaProjectionGranted ? 'badge-success' : 'badge-neutral'}">MediaProjection (Layar)</span>
+            <span class="badge ${perms.accessibilityEnabled ? 'badge-success' : 'badge-neutral'}">Aksesibilitas (Sentuh)</span>
+            <span class="badge ${perms.notificationsEnabled ? 'badge-success' : 'badge-neutral'}">Notifikasi</span>
+            <span class="badge ${perms.foregroundServiceReady ? 'badge-success' : 'badge-neutral'}">Layanan Latar Belakang</span>
+          </div>
+        </div>
+        <div class="detail-kv" style="margin-top:12px">
+          <div class="detail-kv-label">Riwayat Kode Aktivasi / Pairing User (${device._count?.connectionCodes ?? (device.connectionCodes || []).length})</div>
+          ${codesHtml}
+        </div>
+      `;
+
+      const connRowsHtml = connectionLogs.length
+        ? connectionLogs
+            .map(
+              (l) => `
+              <tr>
+                <td>
+                  <div style="font-weight:600">${escapeHtml(l.controller?.deviceName || '—')} → ${escapeHtml(l.target?.deviceName || '—')}</div>
+                  <div class="telemetry-sub">${escapeHtml(formatIdDate(l.startedAt))}</div>
+                </td>
+                <td><span class="badge badge-neutral">${escapeHtml(l.approvalStatus)}</span></td>
+                <td class="mono">${escapeHtml(formatDuration(l.durationSeconds))}</td>
+                <td><span class="badge badge-info">${escapeHtml(l.result)}</span></td>
+                <td>
+                  <button type="button" class="btn btn-outline-danger btn-sm" data-del-conn-log="${escapeHtml(l.id)}">Hapus</button>
+                </td>
+              </tr>
+            `
+            )
+            .join('')
+        : `<tr><td colspan="5">${renderEmptyState('Belum ada log koneksi untuk user ini', '')}</td></tr>`;
+
+      const connTabHtml = `
+        <div class="toolbar" style="margin-bottom:12px">
+          <div class="telemetry-sub">Menampilkan maksimal 25 log koneksi terbaru milik user/perangkat ini (Total: ${totalConnCount}).</div>
+          ${
+            connectionLogs.length > 0
+              ? `<button type="button" class="btn btn-outline-danger btn-sm" id="clearUserConnLogsBtn">Hapus Semua Log Koneksi User Ini</button>`
+              : ''
+          }
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Koneksi & Waktu</th>
+                <th>Persetujuan</th>
+                <th>Durasi</th>
+                <th>Hasil</th>
+                <th>Hapus</th>
+              </tr>
+            </thead>
+            <tbody>${connRowsHtml}</tbody>
+          </table>
+        </div>
+      `;
+
+      const auditRowsHtml = auditLogs.length
+        ? auditLogs
+            .map(
+              (a) => `
+              <tr>
+                <td class="mono" style="font-size:12px"><strong>${escapeHtml(a.action)}</strong></td>
+                <td>${severityBadge(a.severity)}</td>
+                <td class="mono" style="font-size:12px">${escapeHtml(a.ipAddress || '—')}</td>
+                <td>${escapeHtml(formatIdDate(a.createdAt))}</td>
+                <td>
+                  <button type="button" class="btn btn-outline-danger btn-sm" data-del-audit-log="${escapeHtml(a.id)}">Hapus</button>
+                </td>
+              </tr>
+            `
+            )
+            .join('')
+        : `<tr><td colspan="5">${renderEmptyState('Belum ada log aktivitas/audit untuk user ini', '')}</td></tr>`;
+
+      const auditTabHtml = `
+        <div class="toolbar" style="margin-bottom:12px">
+          <div class="telemetry-sub">Menampilkan maksimal 25 log aktivitas/keamanan terbaru untuk user/perangkat ini (Total: ${totalAuditCount}).</div>
+          ${
+            auditLogs.length > 0
+              ? `<button type="button" class="btn btn-outline-danger btn-sm" id="clearUserAuditLogsBtn">Hapus Semua Log Aktivitas User Ini</button>`
+              : ''
+          }
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Kejadian</th>
+                <th>Tingkat</th>
+                <th>Alamat IP</th>
+                <th>Waktu</th>
+                <th>Hapus</th>
+              </tr>
+            </thead>
+            <tbody>${auditRowsHtml}</tbody>
+          </table>
+        </div>
+      `;
 
       detailBody.innerHTML = `
-        <div style="display:grid;gap:10px;font-size:13.5px">
-          <div><strong>ID Perangkat:</strong> <span class="mono">${escapeHtml(device.id)}</span></div>
-          <div><strong>Device Key:</strong> <span class="mono">${escapeHtml(device.deviceKey)}</span></div>
-          <div><strong>Nama & Model:</strong> ${escapeHtml(device.deviceName)} (${escapeHtml(device.manufacturer)} ${escapeHtml(device.model)})</div>
-          <div><strong>Sistem Operasi:</strong> Android ${escapeHtml(device.androidVersion)} • Aplikasi v${escapeHtml(device.appVersion)}</div>
-          <div><strong>Status:</strong> ${deviceStatusBadge(device)}</div>
-          <div><strong>IP Publik:</strong> <span class="mono">${escapeHtml(device.lastIp || '—')}</span> &nbsp;|&nbsp; <strong>IP Lokal:</strong> <span class="mono">${escapeHtml(device.localIp || '—')}</span></div>
-          <div><strong>Lokasi:</strong> ${escapeHtml([device.locationCity, device.locationRegion, device.locationCountry].filter(Boolean).join(', ') || '—')}</div>
-          <div><strong>Koordinat:</strong> <span class="mono">${typeof device.latitude === 'number' ? `${device.latitude}, ${device.longitude}` : '—'}</span> (${escapeHtml(device.locationSource || '—')})</div>
-          <div><strong>Jaringan & ISP:</strong> ${escapeHtml(device.networkType || '—')} ${device.networkName ? `(${escapeHtml(device.networkName)})` : ''} • ${escapeHtml(device.isp || '—')}</div>
-          <div><strong>Izin Perangkat:</strong>
-            <span class="badge ${perms.mediaProjectionGranted ? 'badge-success' : 'badge-neutral'}">MediaProjection</span>
-            <span class="badge ${perms.accessibilityEnabled ? 'badge-success' : 'badge-neutral'}">Aksesibilitas</span>
-            <span class="badge ${perms.notificationsEnabled ? 'badge-success' : 'badge-neutral'}">Notifikasi</span>
-          </div>
-          <div><strong>Terakhir Aktif:</strong> ${escapeHtml(formatIdDate(device.lastActiveAt))}</div>
+        <div class="modal-tabs">
+          <button type="button" class="modal-tab-btn ${activeModalTab === 'info' ? 'active' : ''}" data-modal-tab="info">Data User &amp; Aktivasi</button>
+          <button type="button" class="modal-tab-btn ${activeModalTab === 'connections' ? 'active' : ''}" data-modal-tab="connections">Log Koneksi (${totalConnCount})</button>
+          <button type="button" class="modal-tab-btn ${activeModalTab === 'audit' ? 'active' : ''}" data-modal-tab="audit">Log Aktivitas (${totalAuditCount})</button>
+        </div>
+        <div id="dashModalTabContent">
+          ${activeModalTab === 'connections' ? connTabHtml : activeModalTab === 'audit' ? auditTabHtml : infoTabHtml}
         </div>
       `;
 
       detailFooter.innerHTML = `
-        ${activeSession ? '<button class="btn btn-danger btn-sm" id="dashModalDisconnectBtn">Putuskan Sesi Aktif</button>' : ''}
+        <button type="button" class="btn btn-secondary btn-sm" id="dashModalEditBtn">Edit Data</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="dashModalToggleActiveBtn">${device.isActive ? 'Nonaktifkan User' : 'Aktifkan User'}</button>
+        ${activeSession ? '<button type="button" class="btn btn-danger btn-sm" id="dashModalDisconnectBtn">Putuskan Sesi</button>' : ''}
         ${
           device.isBlocked
-            ? '<button class="btn btn-secondary btn-sm" id="dashModalUnblockBtn">Buka Blokir</button>'
-            : '<button class="btn btn-outline-danger btn-sm" id="dashModalBlockBtn">Blokir Perangkat</button>'
+            ? '<button type="button" class="btn btn-secondary btn-sm" id="dashModalUnblockBtn">Buka Blokir</button>'
+            : '<button type="button" class="btn btn-outline-danger btn-sm" id="dashModalBlockBtn">Blokir</button>'
         }
+        <button type="button" class="btn btn-outline-danger btn-sm" id="dashModalClearAllLogsBtn">Hapus Semua Log User</button>
+        <button type="button" class="btn btn-danger btn-sm" id="dashModalDeleteDeviceBtn">Hapus Perangkat</button>
       `;
+
+      detailBody.querySelectorAll('[data-modal-tab]').forEach((tabBtn) => {
+        tabBtn.onclick = () => openDeviceDetailModal(deviceId, tabBtn.dataset.modalTab);
+      });
+
+      const mapFocusBtn = document.getElementById('modalFocusMapBtn');
+      if (mapFocusBtn) {
+        mapFocusBtn.onclick = () => {
+          detailBackdrop.classList.remove('open');
+          focusDeviceOnMap(device.id, 13);
+        };
+      }
+
+      const clearConnBtn = document.getElementById('clearUserConnLogsBtn');
+      if (clearConnBtn) {
+        clearConnBtn.onclick = async () => {
+          const ok = await confirmDialog({
+            title: 'Hapus Semua Log Koneksi User',
+            message: `Hapus seluruh riwayat log koneksi untuk "${device.deviceName}" langsung dari web?`,
+            confirmText: 'Hapus Semua Log Koneksi',
+            cancelText: 'Batal',
+            danger: true,
+          });
+          if (!ok) return;
+          await window.RemotsApi.delete(`/devices/${device.id}/logs?type=connections`);
+          showToast('Log koneksi user berhasil dihapus', 'success');
+          await openDeviceDetailModal(device.id, 'connections');
+          loadDashboard();
+        };
+      }
+
+      const clearAuditBtn = document.getElementById('clearUserAuditLogsBtn');
+      if (clearAuditBtn) {
+        clearAuditBtn.onclick = async () => {
+          const ok = await confirmDialog({
+            title: 'Hapus Semua Log Aktivitas User',
+            message: `Hapus seluruh riwayat log audit/aktivitas untuk "${device.deviceName}"?`,
+            confirmText: 'Hapus Semua Log Aktivitas',
+            cancelText: 'Batal',
+            danger: true,
+          });
+          if (!ok) return;
+          await window.RemotsApi.delete(`/devices/${device.id}/logs?type=audit`);
+          showToast('Log aktivitas user berhasil dihapus', 'success');
+          await openDeviceDetailModal(device.id, 'audit');
+          loadDashboard();
+        };
+      }
+
+      detailBody.querySelectorAll('[data-del-conn-log]').forEach((btn) => {
+        btn.onclick = async () => {
+          const ok = await confirmDialog({
+            title: 'Hapus Log Koneksi',
+            message: 'Hapus catatan log koneksi ini?',
+            confirmText: 'Hapus',
+            cancelText: 'Batal',
+            danger: true,
+          });
+          if (!ok) return;
+          await window.RemotsApi.delete(`/logs/connections/${btn.dataset.delConnLog}`);
+          showToast('Catatan log koneksi dihapus', 'success');
+          await openDeviceDetailModal(device.id, 'connections');
+          loadDashboard();
+        };
+      });
+
+      detailBody.querySelectorAll('[data-del-audit-log]').forEach((btn) => {
+        btn.onclick = async () => {
+          const ok = await confirmDialog({
+            title: 'Hapus Log Aktivitas',
+            message: 'Hapus catatan log aktivitas ini?',
+            confirmText: 'Hapus',
+            cancelText: 'Batal',
+            danger: true,
+          });
+          if (!ok) return;
+          await window.RemotsApi.delete(`/logs/security/${btn.dataset.delAuditLog}`);
+          showToast('Catatan log aktivitas dihapus', 'success');
+          await openDeviceDetailModal(device.id, 'audit');
+          loadDashboard();
+        };
+      });
+
+      document.getElementById('dashModalEditBtn').onclick = () => {
+        detailBackdrop.classList.remove('open');
+        openDeviceFormModal(device);
+      };
+
+      document.getElementById('dashModalToggleActiveBtn').onclick = async () => {
+        const nextState = !device.isActive;
+        const ok = await confirmDialog({
+          title: nextState ? 'Aktifkan User/Perangkat' : 'Nonaktifkan User/Perangkat',
+          message: nextState
+            ? `Aktifkan kembali "${device.deviceName}" agar bisa mendaftar & menerima koneksi?`
+            : `Nonaktifkan "${device.deviceName}" dan cabut semua token sesinya?`,
+          confirmText: nextState ? 'Aktifkan' : 'Nonaktifkan',
+          cancelText: 'Batal',
+          danger: !nextState,
+        });
+        if (!ok) return;
+        await window.RemotsApi.patch(`/devices/${device.id}`, { isActive: nextState });
+        showToast(nextState ? 'Perangkat diaktifkan kembali' : 'Perangkat dinonaktifkan', 'success');
+        await openDeviceDetailModal(device.id, activeModalTab);
+        loadDashboard();
+      };
 
       const disconnectBtn = document.getElementById('dashModalDisconnectBtn');
       if (disconnectBtn && activeSession) {
@@ -418,13 +787,47 @@
           loadDashboard();
         };
       }
+
+      document.getElementById('dashModalClearAllLogsBtn').onclick = async () => {
+        const ok = await confirmDialog({
+          title: 'Hapus Semua Log Perangkat Ini',
+          message: `Hapus seluruh log koneksi dan log audit milik "${device.deviceName}" tanpa menghapus perangkatnya?`,
+          confirmText: 'Hapus Semua Log',
+          cancelText: 'Batal',
+          danger: true,
+        });
+        if (!ok) return;
+        const res = await window.RemotsApi.delete(`/devices/${device.id}/logs?type=all`);
+        showToast(
+          `Dihapus: ${res.deletedConnections || 0} log koneksi & ${res.deletedAudit || 0} log aktivitas`,
+          'success'
+        );
+        await openDeviceDetailModal(device.id, activeModalTab);
+        loadDashboard();
+      };
+
+      document.getElementById('dashModalDeleteDeviceBtn').onclick = async () => {
+        const ok = await confirmDialog({
+          title: 'Hapus Permanen Perangkat',
+          message: `Hapus permanen "${device.deviceName}" beserta seluruh sesi & log koneksinya? Tindakan ini tidak bisa dibatalkan.`,
+          confirmText: 'Hapus Permanen',
+          cancelText: 'Batal',
+          danger: true,
+        });
+        if (!ok) return;
+        await window.RemotsApi.delete(`/devices/${device.id}`);
+        showToast('Perangkat berhasil dihapus permanen', 'success');
+        detailBackdrop.classList.remove('open');
+        loadDashboard();
+      };
+      refreshIcons();
     } catch (err) {
       detailBody.innerHTML = `<p style="color:var(--danger)">${escapeHtml(err.message)}</p>`;
     }
   }
 
   async function loadDashboard() {
-    activityBody.innerHTML = renderSkeletonRows(5, 5);
+    activityBody.innerHTML = renderSkeletonRows(6, 5);
     devicesBody.innerHTML = renderSkeletonRows(7, 4);
     try {
       const data = await window.RemotsApi.get('/admin/dashboard');
@@ -453,7 +856,7 @@
       renderServerStatus(data.serverStatus);
 
       if (!data.recentActivity || data.recentActivity.length === 0) {
-        activityBody.innerHTML = `<tr><td colspan="5">${renderEmptyState('Belum ada aktivitas tercatat', 'Log keamanan dan operasional akan muncul di sini.')}</td></tr>`;
+        activityBody.innerHTML = `<tr><td colspan="6">${renderEmptyState('Belum ada aktivitas tercatat', 'Log keamanan dan operasional akan muncul di sini.')}</td></tr>`;
       } else {
         activityBody.innerHTML = data.recentActivity
           .map((item) => {
@@ -469,6 +872,9 @@
                 <td>${severityBadge(item.severity)}</td>
                 <td class="mono" style="font-size:12px">${escapeHtml(item.ipAddress || '—')}</td>
                 <td>${escapeHtml(formatIdDate(item.createdAt))}</td>
+                <td>
+                  <button type="button" class="btn btn-outline-danger btn-sm" data-del-recent-audit="${escapeHtml(item.id)}">Hapus</button>
+                </td>
               </tr>
             `;
           })
@@ -479,7 +885,7 @@
       healthBadge.className = 'badge badge-danger';
       healthBadge.textContent = 'Gangguan';
       devicesBody.innerHTML = `<tr><td colspan="7" style="color:var(--danger);text-align:center;padding:24px">${escapeHtml(err.message)}</td></tr>`;
-      activityBody.innerHTML = `<tr><td colspan="5" style="color:var(--danger);text-align:center;padding:24px">${escapeHtml(err.message)}</td></tr>`;
+      activityBody.innerHTML = `<tr><td colspan="6" style="color:var(--danger);text-align:center;padding:24px">${escapeHtml(err.message)}</td></tr>`;
     }
   }
 
@@ -489,14 +895,17 @@
     const { dashAction, id, name } = btn.dataset;
 
     if (dashAction === 'focus') {
-      const marker = markerById.get(id);
-      if (marker && mapInstance) {
-        mapInstance.setView(marker.getLatLng(), 14, { animate: true });
-        marker.openPopup();
-        document.getElementById('deviceMap').scrollIntoView({ behavior: 'smooth', block: 'center' });
-      }
+      focusDeviceOnMap(id, 14);
     } else if (dashAction === 'detail') {
-      openDeviceDetailModal(id);
+      openDeviceDetailModal(id, 'info');
+    } else if (dashAction === 'edit') {
+      const dev = cachedDevices.find((item) => item.id === id);
+      if (dev) {
+        openDeviceFormModal(dev);
+      } else {
+        const res = await window.RemotsApi.get(`/devices/${id}`);
+        openDeviceFormModal(res.device);
+      }
     } else if (dashAction === 'block') {
       const reason = await confirmDialog({
         title: 'Blokir Perangkat',
@@ -523,6 +932,42 @@
       } catch (err) {
         showToast(err.message, 'error');
       }
+    } else if (dashAction === 'delete') {
+      const ok = await confirmDialog({
+        title: 'Hapus Permanen Perangkat',
+        message: `Hapus "${name}" beserta seluruh data sesi dan log koneksinya langsung dari sistem?`,
+        confirmText: 'Hapus Permanen',
+        cancelText: 'Batal',
+        danger: true,
+      });
+      if (!ok) return;
+      try {
+        await window.RemotsApi.delete(`/devices/${id}`);
+        showToast(`Perangkat "${name}" berhasil dihapus`, 'success');
+        loadDashboard();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+  });
+
+  activityBody.addEventListener('click', async (e) => {
+    const btn = e.target.closest('button[data-del-recent-audit]');
+    if (!btn) return;
+    const ok = await confirmDialog({
+      title: 'Hapus Log Aktivitas',
+      message: 'Hapus log aktivitas ini dari riwayat?',
+      confirmText: 'Hapus',
+      cancelText: 'Batal',
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      await window.RemotsApi.delete(`/logs/security/${btn.dataset.delRecentAudit}`);
+      showToast('Log aktivitas dihapus', 'success');
+      loadDashboard();
+    } catch (err) {
+      showToast(err.message, 'error');
     }
   });
 
@@ -546,6 +991,61 @@
     }
   });
 
+  mapQuickBar.addEventListener('click', (e) => {
+    const chip = e.target.closest('button[data-map-focus]');
+    if (!chip) return;
+    focusDeviceOnMap(chip.dataset.mapFocus, 13);
+  });
+
+  document.addEventListener('click', (e) => {
+    const popupBtn = e.target.closest('button.map-popup-detail-btn');
+    if (popupBtn && popupBtn.dataset.id) {
+      openDeviceDetailModal(popupBtn.dataset.id, 'info');
+    }
+  });
+
+  deviceForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const editId = formDeviceId.value.trim();
+    const payload = {
+      deviceName: formDeviceName.value.trim(),
+      manufacturer: formDeviceManufacturer.value.trim(),
+      model: formDeviceModel.value.trim(),
+      androidVersion: formDeviceAndroid.value.trim(),
+      appVersion: formDeviceAppVersion.value.trim(),
+      isActive: formDeviceActive.checked,
+    };
+
+    if (!editId && formDeviceKey.value.trim()) {
+      payload.deviceKey = formDeviceKey.value.trim();
+    }
+
+    saveDeviceFormBtn.disabled = true;
+    try {
+      if (editId) {
+        await window.RemotsApi.patch(`/devices/${editId}`, payload);
+        showToast('Data perangkat berhasil diperbarui', 'success');
+      } else {
+        await window.RemotsApi.post('/devices', payload);
+        showToast('Perangkat baru berhasil ditambahkan', 'success');
+      }
+      deviceFormBackdrop.classList.remove('open');
+      loadDashboard();
+    } catch (err) {
+      const detailMsg = err.details?.[0]?.message || err.message;
+      showToast(detailMsg, 'error');
+    } finally {
+      saveDeviceFormBtn.disabled = false;
+    }
+  });
+
+  document.getElementById('worldViewBtn').addEventListener('click', () => {
+    initMap();
+    if (mapInstance) {
+      mapInstance.setView([18, 15], 2, { animate: true });
+    }
+  });
+
   document.getElementById('fitMapBoundsBtn').addEventListener('click', () => {
     const coords = cachedDevices
       .filter((d) => typeof d.latitude === 'number' && typeof d.longitude === 'number')
@@ -557,6 +1057,9 @@
     }
   });
 
+  document.getElementById('openCreateDeviceBtn').onclick = () => openDeviceFormModal(null);
+  document.getElementById('closeDeviceFormBtn').onclick = () => deviceFormBackdrop.classList.remove('open');
+  document.getElementById('cancelDeviceFormBtn').onclick = () => deviceFormBackdrop.classList.remove('open');
   document.getElementById('closeDashDetailBtn').onclick = () => detailBackdrop.classList.remove('open');
   document.getElementById('refreshDashboardBtn').addEventListener('click', loadDashboard);
   searchInput.addEventListener('input', renderDevicesTable);
@@ -590,6 +1093,7 @@
       renderDevicesTable();
     },
     'device:registered': () => loadDashboard(),
+    'device:deleted': () => loadDashboard(),
     'session:started': () => {
       showToast('Sesi remote baru dimulai', 'info');
       loadDashboard();

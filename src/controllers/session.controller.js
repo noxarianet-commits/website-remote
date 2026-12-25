@@ -171,9 +171,42 @@ async function getSessionIceServers(req, res, next) {
   }
 }
 
+async function deleteSession(req, res, next) {
+  try {
+    const { id } = req.params;
+    const session = await prisma.remoteSession.findUnique({ where: { id } });
+    if (!session) {
+      throw new AppError('Sesi tidak ditemukan', 404, 'SESSION_NOT_FOUND');
+    }
+
+    const isAdmin = Boolean(req.admin);
+    const isParticipant =
+      Boolean(req.device) &&
+      (session.controllerDeviceId === req.device.id || session.targetDeviceId === req.device.id);
+
+    if (!isAdmin && !isParticipant) {
+      throw new AppError('Tidak diizinkan menghapus riwayat sesi ini', 403, 'FORBIDDEN');
+    }
+
+    if (session.status === 'ACTIVE') {
+      throw new AppError('Akhiri sesi yang sedang berjalan sebelum menghapus riwayatnya', 409, 'SESSION_ACTIVE');
+    }
+
+    await prisma.$transaction([
+      prisma.connectionLog.deleteMany({ where: { sessionId: session.id } }),
+      prisma.remoteSession.delete({ where: { id: session.id } }),
+    ]);
+
+    return res.json({ success: true, data: { deleted: true } });
+  } catch (err) {
+    return next(err);
+  }
+}
+
 module.exports = {
   listSessions,
   listActiveSessions,
   endSession,
+  deleteSession,
   getSessionIceServers,
 };

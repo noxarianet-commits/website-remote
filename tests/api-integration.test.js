@@ -23,6 +23,7 @@ test('protected admin and device endpoints reject unauthenticated callers with 4
       '/api/auth/me',
       '/api/devices',
       '/api/devices/me',
+      '/api/devices/00000000-0000-0000-0000-000000000001/logs',
       '/api/sessions/active',
       '/api/admin/dashboard',
       '/api/logs/connections',
@@ -31,6 +32,25 @@ test('protected admin and device endpoints reject unauthenticated callers with 4
     for (const p of protectedPaths) {
       const res = await fetch(`${baseUrl}${p}`);
       assert.equal(res.status, 401, `Expected 401 for ${p}, got ${res.status}`);
+    }
+
+    const protectedMutations = [
+      ['POST', '/api/devices'],
+      ['PATCH', '/api/devices/00000000-0000-0000-0000-000000000001'],
+      ['DELETE', '/api/devices/me/activity'],
+      ['DELETE', '/api/devices/00000000-0000-0000-0000-000000000001/logs'],
+      ['DELETE', '/api/sessions/00000000-0000-0000-0000-000000000001'],
+      ['DELETE', '/api/logs/connections/00000000-0000-0000-0000-000000000001'],
+      ['DELETE', '/api/logs/security/00000000-0000-0000-0000-000000000001'],
+    ];
+
+    for (const [method, p] of protectedMutations) {
+      const res = await fetch(`${baseUrl}${p}`, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: method === 'DELETE' ? undefined : JSON.stringify({}),
+      });
+      assert.equal(res.status, 401, `Expected 401 for ${method} ${p}, got ${res.status}`);
     }
   });
 });

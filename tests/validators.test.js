@@ -1,7 +1,13 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loginSchema, changePasswordSchema } = require('../src/validators/auth.validator');
-const { registerDeviceSchema, blockDeviceSchema } = require('../src/validators/device.validator');
+const {
+  registerDeviceSchema,
+  blockDeviceSchema,
+  adminCreateDeviceSchema,
+  adminUpdateDeviceSchema,
+  deleteDeviceLogsQuerySchema,
+} = require('../src/validators/device.validator');
 const { requestConnectionSchema } = require('../src/validators/connection.validator');
 const { updateSettingsSchema } = require('../src/validators/admin.validator');
 
@@ -53,4 +59,28 @@ test('updateSettingsSchema enforces safe TTL bounds and unlimited session (0)', 
   assert.equal(updateSettingsSchema.safeParse({ connectionCodeTtlSeconds: 10 }).success, false);
   assert.equal(updateSettingsSchema.safeParse({ connectionCodeTtlSeconds: 300 }).success, true);
   assert.equal(updateSettingsSchema.safeParse({ maxSessionDurationSeconds: 0 }).success, true);
+});
+
+test('adminCreateDeviceSchema and adminUpdateDeviceSchema validate admin CRUD payloads', () => {
+  assert.equal(adminCreateDeviceSchema.safeParse({ deviceName: 'A' }).success, false);
+  assert.equal(
+    adminCreateDeviceSchema.safeParse({
+      deviceName: 'HP Admin Test',
+      manufacturer: 'Xiaomi',
+      model: 'Redmi Note 12',
+      androidVersion: '13',
+      appVersion: '1.0.0',
+    }).success,
+    true
+  );
+  assert.equal(adminUpdateDeviceSchema.safeParse({}).success, false);
+  assert.equal(adminUpdateDeviceSchema.safeParse({ isActive: false }).success, true);
+  assert.equal(adminUpdateDeviceSchema.safeParse({ deviceName: 'HP Gudang' }).success, true);
+});
+
+test('deleteDeviceLogsQuerySchema validates allowed log cleanup types', () => {
+  assert.equal(deleteDeviceLogsQuerySchema.safeParse({}).success, true);
+  assert.equal(deleteDeviceLogsQuerySchema.safeParse({ type: 'connections' }).success, true);
+  assert.equal(deleteDeviceLogsQuerySchema.safeParse({ type: 'audit' }).success, true);
+  assert.equal(deleteDeviceLogsQuerySchema.safeParse({ type: 'invalid' }).success, false);
 });

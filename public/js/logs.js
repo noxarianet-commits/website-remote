@@ -3,6 +3,8 @@
     escapeHtml,
     initTheme,
     refreshIcons,
+    showToast,
+    confirmDialog,
     formatDate,
     formatDuration,
     renderSkeletonRows,
@@ -37,7 +39,7 @@
   }
 
   async function loadLogs() {
-    tbody.innerHTML = renderSkeletonRows(6, 6);
+    tbody.innerHTML = renderSkeletonRows(7, 6);
     try {
       const qs = new URLSearchParams({
         page: String(state.page),
@@ -53,7 +55,7 @@
       nextBtn.disabled = state.page >= state.totalPages;
 
       if (logs.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6">${renderEmptyState('Belum ada log koneksi', 'Log tercatat setiap kali perangkat meminta atau menyelesaikan sesi remote.')}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7">${renderEmptyState('Belum ada log koneksi', 'Log tercatat setiap kali perangkat meminta atau menyelesaikan sesi remote.')}</td></tr>`;
         refreshIcons();
         return;
       }
@@ -74,18 +76,39 @@
             <td>${approvalBadge(l.approvalStatus)}</td>
             <td class="mono">${escapeHtml(formatDuration(l.durationSeconds))}</td>
             <td><span class="badge badge-neutral">${escapeHtml(l.result)}</span></td>
+            <td><button type="button" class="btn btn-outline-danger btn-sm" data-delete-conn-log="${escapeHtml(l.id)}">Hapus</button></td>
           </tr>
         `
         )
         .join('');
       refreshIcons();
     } catch (err) {
-      tbody.innerHTML = `<tr><td colspan="6">${renderErrorState(err.message, 'retryLogsBtn')}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="7">${renderErrorState(err.message, 'retryLogsBtn')}</td></tr>`;
       const retry = document.getElementById('retryLogsBtn');
       if (retry) retry.onclick = loadLogs;
       refreshIcons();
     }
   }
+
+  tbody.addEventListener('click', async (e) => {
+    const btn = e.target.closest('button[data-delete-conn-log]');
+    if (!btn) return;
+    const ok = await confirmDialog({
+      title: 'Hapus Log Koneksi',
+      message: 'Hapus catatan log koneksi ini secara permanen?',
+      confirmText: 'Hapus',
+      cancelText: 'Batal',
+      danger: true,
+    });
+    if (!ok) return;
+    try {
+      await window.RemotsApi.delete(`/logs/connections/${btn.dataset.deleteConnLog}`);
+      showToast('Log koneksi dihapus', 'success');
+      loadLogs();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  });
 
   let timer = null;
   searchInput.addEventListener('input', () => {

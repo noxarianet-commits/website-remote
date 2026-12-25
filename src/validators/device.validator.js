@@ -63,6 +63,33 @@ const uuidParamSchema = z.object({
   id: z.string().uuid(),
 });
 
+const adminCreateDeviceSchema = z.object({
+  deviceKey: z.string().trim().min(8).max(128).optional(),
+  deviceName: z.string().trim().min(2).max(120),
+  manufacturer: z.string().trim().min(2).max(80).default('Android'),
+  model: z.string().trim().min(1).max(80).default('Generic'),
+  androidVersion: z.string().trim().min(1).max(32).default('13'),
+  appVersion: z.string().trim().min(1).max(32).default('1.0.0'),
+  isActive: z.boolean().optional().default(true),
+});
+
+const adminUpdateDeviceSchema = z
+  .object({
+    deviceName: z.string().trim().min(2).max(120).optional(),
+    manufacturer: z.string().trim().min(2).max(80).optional(),
+    model: z.string().trim().min(1).max(80).optional(),
+    androidVersion: z.string().trim().min(1).max(32).optional(),
+    appVersion: z.string().trim().min(1).max(32).optional(),
+    isActive: z.boolean().optional(),
+  })
+  .refine((obj) => Object.keys(obj).length > 0, {
+    message: 'Minimal satu field harus diisi untuk memperbarui perangkat',
+  });
+
+const deleteDeviceLogsQuerySchema = z.object({
+  type: z.enum(['all', 'connections', 'audit']).default('all'),
+});
+
 module.exports = {
   registerDeviceSchema,
   refreshDeviceSchema,
@@ -70,4 +97,7 @@ module.exports = {
   blockDeviceSchema,
   listDevicesQuerySchema,
   uuidParamSchema,
+  adminCreateDeviceSchema,
+  adminUpdateDeviceSchema,
+  deleteDeviceLogsQuerySchema,
 };
