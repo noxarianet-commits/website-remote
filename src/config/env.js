@@ -43,6 +43,8 @@ const env = {
   turnSecret: process.env.TURN_SECRET || '',
   turnUsername: process.env.TURN_USERNAME || '',
   turnCredential: process.env.TURN_CREDENTIAL || '',
+  turnUsername: process.env.TURN_USERNAME || '',
+  turnCredential: process.env.TURN_CREDENTIAL || '',
   cookieSecure,
   cookieSameSite: cookieSecure && isCrossSiteApi ? 'none' : 'strict',
   accessTokenTtl: '15m',

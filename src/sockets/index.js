@@ -192,6 +192,7 @@ function initSocketServer(httpServer) {
       });
     };
 
+    socket.on('webrtc:ready', relaySignaling('webrtc:ready'));
     socket.on('webrtc:offer', relaySignaling('webrtc:offer'));
     socket.on('webrtc:answer', relaySignaling('webrtc:answer'));
     socket.on('webrtc:ice-candidate', relaySignaling('webrtc:ice-candidate'));
