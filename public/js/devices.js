@@ -89,6 +89,7 @@
               <td>${escapeHtml(formatDate(d.registeredAt))}</td>
               <td>
                 <div class="toolbar-group">
+                  <a class="btn btn-primary btn-sm" href="/?controlDeviceId=${encodeURIComponent(d.id)}">Kontrol</a>
                   <button class="btn btn-secondary btn-sm" data-action="detail" data-id="${escapeHtml(d.id)}">Detail</button>
                   ${
                     d.isBlocked

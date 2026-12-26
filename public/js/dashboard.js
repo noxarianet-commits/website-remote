@@ -84,6 +84,8 @@
   let adminPeerConn = null;
   let adminPendingIce = [];
   let adminRemoteSet = false;
+  let pendingAdminOffer = null;
+  let didHandleQueryControl = false;
 
   function formatIdDate(iso) {
     if (!iso) return '—';
@@ -309,6 +311,17 @@
     if (filtered.length === 0) {
       devicesBody.innerHTML = `<tr><td colspan="7">${renderEmptyState('Belum ada perangkat yang cocok', 'Tambahkan perangkat baru atau tunggu perangkat Android mendaftar otomatis.')}</td></tr>`;
       refreshIcons();
+
+      if (!didHandleQueryControl) {
+        didHandleQueryControl = true;
+        const ctrlId = new URLSearchParams(window.location.search).get('controlDeviceId');
+        if (ctrlId) {
+          const targetDev = cachedDevices.find((d) => d.id === ctrlId);
+          if (targetDev) {
+            openRemoteControlModal(targetDev);
+          }
+        }
+      }
       return;
     }
 
@@ -385,6 +398,17 @@
     if (cachedSessions.length === 0) {
       activeSessionsBody.innerHTML = `<tr><td colspan="7">${renderEmptyState('Tidak ada sesi remote yang sedang berjalan', 'Jika ada perangkat yang saling terhubung, status pengawasan langsung akan tampil di sini.')}</td></tr>`;
       refreshIcons();
+
+      if (!didHandleQueryControl) {
+        didHandleQueryControl = true;
+        const ctrlId = new URLSearchParams(window.location.search).get('controlDeviceId');
+        if (ctrlId) {
+          const targetDev = cachedDevices.find((d) => d.id === ctrlId);
+          if (targetDev) {
+            openRemoteControlModal(targetDev);
+          }
+        }
+      }
       return;
     }
 
@@ -418,6 +442,17 @@
     if (!days || days.length === 0) {
       analyticsBox.innerHTML = renderEmptyState('Belum ada data koneksi', 'Grafik akan terisi otomatis saat perangkat mulai terhubung.');
       refreshIcons();
+
+      if (!didHandleQueryControl) {
+        didHandleQueryControl = true;
+        const ctrlId = new URLSearchParams(window.location.search).get('controlDeviceId');
+        if (ctrlId) {
+          const targetDev = cachedDevices.find((d) => d.id === ctrlId);
+          if (targetDev) {
+            openRemoteControlModal(targetDev);
+          }
+        }
+      }
       return;
     }
     const maxTotal = Math.max(1, ...days.map((d) => d.total));
@@ -886,6 +921,17 @@
         loadDashboard();
       };
       refreshIcons();
+
+      if (!didHandleQueryControl) {
+        didHandleQueryControl = true;
+        const ctrlId = new URLSearchParams(window.location.search).get('controlDeviceId');
+        if (ctrlId) {
+          const targetDev = cachedDevices.find((d) => d.id === ctrlId);
+          if (targetDev) {
+            openRemoteControlModal(targetDev);
+          }
+        }
+      }
     } catch (err) {
       detailBody.innerHTML = `<p style="color:var(--danger)">${escapeHtml(err.message)}</p>`;
     }
@@ -946,6 +992,17 @@
           .join('');
       }
       refreshIcons();
+
+      if (!didHandleQueryControl) {
+        didHandleQueryControl = true;
+        const ctrlId = new URLSearchParams(window.location.search).get('controlDeviceId');
+        if (ctrlId) {
+          const targetDev = cachedDevices.find((d) => d.id === ctrlId);
+          if (targetDev) {
+            openRemoteControlModal(targetDev);
+          }
+        }
+      }
     } catch (err) {
       healthBadge.className = 'badge badge-danger';
       healthBadge.textContent = 'Gangguan';
@@ -1139,6 +1196,7 @@
     }
     adminPendingIce = [];
     adminRemoteSet = false;
+    pendingAdminOffer = null;
     activePreviewId = null;
     if (adminCamVideo) {
       adminCamVideo.srcObject = null;
@@ -1243,6 +1301,27 @@
     });
   }
 
+  async function processAdminOffer({ deviceId, previewId, sdp }) {
+    if (!adminPeerConn || previewId !== activePreviewId || !sdp) return;
+    try {
+      await adminPeerConn.setRemoteDescription(new RTCSessionDescription(sdp));
+      adminRemoteSet = true;
+      for (const c of adminPendingIce) {
+        await adminPeerConn.addIceCandidate(new RTCIceCandidate(c)).catch(() => {});
+      }
+      adminPendingIce = [];
+      const answer = await adminPeerConn.createAnswer();
+      await adminPeerConn.setLocalDescription(answer);
+      adminSocket.emit('admin:webrtc:answer', {
+        deviceId,
+        previewId,
+        sdp: { type: answer.type, sdp: answer.sdp },
+      });
+    } catch (err) {
+      adminCamStatus.textContent = `Gagal negosiasi kamera: ${err.message}`;
+    }
+  }
+
   async function sendWebCommand(command, extra = {}) {
     if (!activeCtrlDevice) return;
     try {
@@ -1251,21 +1330,39 @@
         const previewId = generateUuidV4();
         activePreviewId = previewId;
 
-        const pc = new RTCPeerConnection({ iceServers: [] });
+        if (adminSocket) {
+          adminSocket.emit('admin:preview:join', { previewId });
+        }
+
+        adminCamStatus.textContent = 'Meminta HP target menyalakan kamera...';
+        const res = await window.RemotsApi.post(`/devices/${activeCtrlDevice.id}/command`, {
+          command,
+          previewId,
+          ...extra,
+        });
+
+        if (activePreviewId !== previewId) return;
+
+        const iceServers = res?.iceConfig?.iceServers || [{ urls: 'stun:stun.l.google.com:19302' }];
+        const pc = new RTCPeerConnection({
+          iceServers,
+          iceTransportPolicy: res?.iceConfig?.iceTransportPolicy || 'all',
+        });
         adminPeerConn = pc;
 
         pc.ontrack = (evt) => {
           const stream = evt.streams?.[0] || new MediaStream([evt.track]);
           adminCamVideo.srcObject = stream;
+          adminCamVideo.play().catch(() => {});
           adminCamPlaceholder.style.display = 'none';
           adminCamStatus.textContent = `Kamera ${extra.mode === 'front' ? 'Depan' : 'Belakang'} LIVE terhubung.`;
         };
 
         pc.onicecandidate = (evt) => {
-          if (evt.candidate && adminSocket && activeCtrlDevice && activePreviewId) {
+          if (evt.candidate && adminSocket && activeCtrlDevice && activePreviewId === previewId) {
             adminSocket.emit('admin:webrtc:ice-candidate', {
               deviceId: activeCtrlDevice.id,
-              previewId: activePreviewId,
+              previewId,
               candidate: evt.candidate.toJSON(),
             });
           }
@@ -1279,22 +1376,10 @@
           }
         };
 
-        if (adminSocket) {
-          adminSocket.emit('admin:preview:join', { previewId });
-        }
-
-        adminCamStatus.textContent = 'Meminta HP target menyalakan kamera...';
-        const res = await window.RemotsApi.post(`/devices/${activeCtrlDevice.id}/command`, {
-          command,
-          previewId,
-          ...extra,
-        });
-
-        if (adminPeerConn && res.iceConfig && typeof adminPeerConn.setConfiguration === 'function') {
-          adminPeerConn.setConfiguration({
-            iceServers: res.iceConfig.iceServers || [],
-            iceTransportPolicy: res.iceConfig.iceTransportPolicy || 'all',
-          });
+        if (pendingAdminOffer && pendingAdminOffer.previewId === previewId) {
+          const buffered = pendingAdminOffer;
+          pendingAdminOffer = null;
+          await processAdminOffer(buffered);
         }
         return;
       }
@@ -1466,24 +1551,12 @@
       }
     },
     'admin:webrtc:offer': async ({ deviceId, previewId, sdp }) => {
-      if (!adminPeerConn || previewId !== activePreviewId || !sdp) return;
-      try {
-        await adminPeerConn.setRemoteDescription(new RTCSessionDescription(sdp));
-        adminRemoteSet = true;
-        for (const c of adminPendingIce) {
-          await adminPeerConn.addIceCandidate(new RTCIceCandidate(c)).catch(() => {});
-        }
-        adminPendingIce = [];
-        const answer = await adminPeerConn.createAnswer();
-        await adminPeerConn.setLocalDescription(answer);
-        adminSocket.emit('admin:webrtc:answer', {
-          deviceId,
-          previewId,
-          sdp: { type: answer.type, sdp: answer.sdp },
-        });
-      } catch (err) {
-        adminCamStatus.textContent = `Gagal negosiasi kamera: ${err.message}`;
+      if (previewId !== activePreviewId || !sdp) return;
+      if (!adminPeerConn) {
+        pendingAdminOffer = { deviceId, previewId, sdp };
+        return;
       }
+      await processAdminOffer({ deviceId, previewId, sdp });
     },
     'admin:webrtc:ice-candidate': async ({ previewId, candidate }) => {
       if (!adminPeerConn || previewId !== activePreviewId || !candidate) return;

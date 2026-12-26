@@ -321,11 +321,25 @@
       </div>
       <div class="modal-body" style="display:grid;gap:14px">
         <div class="toolbar-group" style="flex-wrap:wrap;gap:8px">
-          <button type="button" class="btn btn-primary btn-sm" data-web-cmd="WAKE_SCREEN">Nyalakan Layar HP</button>
+          <button type="button" class="btn btn-primary btn-sm" data-web-cmd="WAKE_SCREEN">Nyalakan Layar</button>
           <button type="button" class="btn btn-secondary btn-sm" data-web-cmd="UNLOCK_SWIPE">Geser Buka Kunci</button>
           <button type="button" class="btn btn-secondary btn-sm" data-web-cmd="TORCH_ON">Senter Nyala</button>
-          <button type="button" class="btn btn-secondary btn-sm" data-web-cmd="TORCH_BLINK_ON">Senter Kedip Cepat</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-web-cmd="TORCH_BLINK_ON">Senter Kedip</button>
           <button type="button" class="btn btn-outline-danger btn-sm" data-web-cmd="TORCH_OFF">Matikan Senter</button>
+        </div>
+        <div style="background:var(--bg-secondary);border:1px solid var(--border);border-radius:10px;padding:10px 12px;display:grid;gap:8px">
+          <label class="form-label" style="margin:0">Navigasi &amp; Gulir Layar HP Target</label>
+          <div class="toolbar-group" style="flex-wrap:wrap;gap:6px">
+            <button type="button" class="btn btn-secondary btn-sm" data-web-cmd="NAV_BACK">Kembali</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-web-cmd="NAV_HOME">Beranda</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-web-cmd="NAV_RECENTS">Terbaru</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-web-cmd="SCROLL_DOWN">Gulir Bawah</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-web-cmd="SCROLL_UP">Gulir Atas</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-web-cmd="SCROLL_LEFT">Geser Kiri</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-web-cmd="SCROLL_RIGHT">Geser Kanan</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-web-cmd="NAV_NOTIFICATIONS">Notifikasi</button>
+            <button type="button" class="btn btn-outline-danger btn-sm" data-web-cmd="NAV_LOCK_SCREEN">Kunci Layar</button>
+          </div>
         </div>
         <div style="background:var(--bg-secondary);border:1px solid var(--border);border-radius:10px;padding:10px 12px;display:grid;gap:8px">
           <div class="toolbar-group" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
