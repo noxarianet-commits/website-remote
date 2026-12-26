@@ -2,19 +2,16 @@ const env = require('../config/env');
 const { generateTurnCredentials } = require('../utils/crypto');
 
 function getIceServersForParticipant({ sessionId, deviceId }) {
-  const stunServers = [
-    { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' },
-    { urls: 'stun:stun.cloudflare.com:3478' },
+  const defaultStuns = [
+    'stun:stun.l.google.com:19302',
+    'stun:stun.cloudflare.com:3478',
   ];
 
   const turnUrls = env.turnServerUrls.filter((u) => u.startsWith('turn:') || u.startsWith('turns:'));
   const extraStunUrls = env.turnServerUrls.filter((u) => u.startsWith('stun:'));
+  const uniqueStuns = Array.from(new Set([...extraStunUrls.slice(0, 1), ...defaultStuns])).slice(0, 2);
 
-  const iceServers = [
-    ...extraStunUrls.map((url) => ({ urls: url })),
-    ...stunServers,
-  ];
+  const iceServers = uniqueStuns.map((url) => ({ urls: url }));
 
   if (turnUrls.length > 0 && env.turnSecret) {
     const creds = generateTurnCredentials({

@@ -72,8 +72,8 @@ function initSocketServer(httpServer) {
       origin: env.corsOrigins,
       credentials: true,
     },
-    pingTimeout: 45000,
-    pingInterval: 25000,
+    pingTimeout: 15000,
+    pingInterval: 10000,
   });
 
   ioInstance = io;
