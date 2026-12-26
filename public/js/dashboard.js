@@ -53,6 +53,15 @@
   const formDeviceActive = document.getElementById('formDeviceActive');
   const saveDeviceFormBtn = document.getElementById('saveDeviceFormBtn');
 
+  const remoteCtrlBackdrop = document.getElementById('dashRemoteCtrlBackdrop');
+  const remoteCtrlTitle = document.getElementById('remoteCtrlTitle');
+  const remoteCtrlSub = document.getElementById('remoteCtrlSub');
+  const adminCamVideo = document.getElementById('adminCamVideo');
+  const adminCamPlaceholder = document.getElementById('adminCamPlaceholder');
+  const adminCamStatus = document.getElementById('adminCamStatus');
+  const webCtrlTextInput = document.getElementById('webCtrlTextInput');
+  const toggleWebCtrlMaskBtn = document.getElementById('toggleWebCtrlMaskBtn');
+
   let cachedDevices = [];
   let cachedSessions = [];
   let mapInstance = null;
@@ -60,6 +69,13 @@
   const markerById = new Map();
   let activeModalDeviceId = null;
   let activeModalTab = 'info';
+
+  let adminSocket = null;
+  let activeCtrlDevice = null;
+  let activePreviewId = null;
+  let adminPeerConn = null;
+  let adminPendingIce = [];
+  let adminRemoteSet = false;
 
   function formatIdDate(iso) {
     if (!iso) return '—';
@@ -339,6 +355,7 @@
                     : ''
                 }
                 <button class="btn btn-secondary btn-sm" data-dash-action="detail" data-id="${escapeHtml(d.id)}">Detail &amp; Log</button>
+                <button class="btn btn-primary btn-sm" data-dash-action="control" data-id="${escapeHtml(d.id)}">Kontrol HP</button>
                 <button class="btn btn-secondary btn-sm" data-dash-action="edit" data-id="${escapeHtml(d.id)}">Edit</button>
                 ${
                   d.isBlocked
@@ -665,6 +682,7 @@
       `;
 
       detailFooter.innerHTML = `
+        <button type="button" class="btn btn-primary btn-sm" id="dashModalControlBtn">Kontrol HP (Senter/Kamera)</button>
         <button type="button" class="btn btn-secondary btn-sm" id="dashModalEditBtn">Edit Data</button>
         <button type="button" class="btn btn-secondary btn-sm" id="dashModalToggleActiveBtn">${device.isActive ? 'Nonaktifkan User' : 'Aktifkan User'}</button>
         ${activeSession ? '<button type="button" class="btn btn-danger btn-sm" id="dashModalDisconnectBtn">Putuskan Sesi</button>' : ''}
@@ -758,6 +776,11 @@
           loadDashboard();
         };
       });
+
+      document.getElementById('dashModalControlBtn').onclick = () => {
+        detailBackdrop.classList.remove('open');
+        openRemoteControlModal(device);
+      };
 
       document.getElementById('dashModalEditBtn').onclick = () => {
         detailBackdrop.classList.remove('open');
@@ -932,6 +955,14 @@
       focusDeviceOnMap(id, 14);
     } else if (dashAction === 'detail') {
       openDeviceDetailModal(id, 'info');
+    } else if (dashAction === 'control') {
+      const dev = cachedDevices.find((item) => item.id === id);
+      if (dev) {
+        openRemoteControlModal(dev);
+      } else {
+        const res = await window.RemotsApi.get(`/devices/${id}`);
+        openRemoteControlModal(res.device);
+      }
     } else if (dashAction === 'edit') {
       const dev = cachedDevices.find((item) => item.id === id);
       if (dev) {
@@ -1091,6 +1122,173 @@
     }
   });
 
+  function cleanupAdminCameraPeer() {
+    if (adminPeerConn) {
+      try {
+        adminPeerConn.close();
+      } catch (_err) {}
+      adminPeerConn = null;
+    }
+    adminPendingIce = [];
+    adminRemoteSet = false;
+    activePreviewId = null;
+    if (adminCamVideo) {
+      adminCamVideo.srcObject = null;
+    }
+    if (adminCamPlaceholder) {
+      adminCamPlaceholder.style.display = 'block';
+    }
+  }
+
+  function openRemoteControlModal(device) {
+    cleanupAdminCameraPeer();
+    activeCtrlDevice = device;
+    remoteCtrlTitle.textContent = `Kontrol Terbatas: ${device.deviceName}`;
+    remoteCtrlSub.textContent = `${device.manufacturer} ${device.model} • Status: ${
+      device.isOnline ? 'Online (Siap Menerima Perintah)' : 'Offline (Perangkat Harus Online)'
+    }`;
+    adminCamStatus.textContent = device.isOnline
+      ? 'Siap mengirim perintah ke perangkat.'
+      : 'Perangkat sedang offline. Buka aplikasi REMOTS di HP agar berstatus Online.';
+    remoteCtrlBackdrop.classList.add('open');
+  }
+
+  async function closeRemoteControlModal() {
+    const devId = activeCtrlDevice?.id;
+    const prevId = activePreviewId;
+    cleanupAdminCameraPeer();
+    remoteCtrlBackdrop.classList.remove('open');
+    if (devId && prevId) {
+      window.RemotsApi.post(`/devices/${devId}/command`, {
+        command: 'STOP_CAMERA',
+        previewId: prevId,
+      }).catch(() => {});
+    }
+    activeCtrlDevice = null;
+  }
+
+  function generateUuidV4() {
+    if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+      return window.crypto.randomUUID();
+    }
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+      const r = (Math.random() * 16) | 0;
+      const v = c === 'x' ? r : (r & 0x3) | 0x8;
+      return v.toString(16);
+    });
+  }
+
+  async function sendWebCommand(command, extra = {}) {
+    if (!activeCtrlDevice) return;
+    try {
+      if (command === 'START_CAMERA') {
+        cleanupAdminCameraPeer();
+        const previewId = generateUuidV4();
+        activePreviewId = previewId;
+
+        const pc = new RTCPeerConnection({ iceServers: [] });
+        adminPeerConn = pc;
+
+        pc.ontrack = (evt) => {
+          const stream = evt.streams?.[0] || new MediaStream([evt.track]);
+          adminCamVideo.srcObject = stream;
+          adminCamPlaceholder.style.display = 'none';
+          adminCamStatus.textContent = `Kamera ${extra.mode === 'front' ? 'Depan' : 'Belakang'} LIVE terhubung.`;
+        };
+
+        pc.onicecandidate = (evt) => {
+          if (evt.candidate && adminSocket && activeCtrlDevice && activePreviewId) {
+            adminSocket.emit('admin:webrtc:ice-candidate', {
+              deviceId: activeCtrlDevice.id,
+              previewId: activePreviewId,
+              candidate: evt.candidate.toJSON(),
+            });
+          }
+        };
+
+        pc.onconnectionstatechange = () => {
+          if (pc.connectionState === 'connected') {
+            adminCamStatus.textContent = 'Stream kamera live aktif.';
+          } else if (pc.connectionState === 'failed') {
+            adminCamStatus.textContent = 'Koneksi WebRTC kamera gagal/terblokir jaringan.';
+          }
+        };
+
+        if (adminSocket) {
+          adminSocket.emit('admin:preview:join', { previewId });
+        }
+
+        adminCamStatus.textContent = 'Meminta HP target menyalakan kamera...';
+        const res = await window.RemotsApi.post(`/devices/${activeCtrlDevice.id}/command`, {
+          command,
+          previewId,
+          ...extra,
+        });
+
+        if (adminPeerConn && res.iceConfig && typeof adminPeerConn.setConfiguration === 'function') {
+          adminPeerConn.setConfiguration({
+            iceServers: res.iceConfig.iceServers || [],
+            iceTransportPolicy: res.iceConfig.iceTransportPolicy || 'all',
+          });
+        }
+        return;
+      }
+
+      adminCamStatus.textContent = `Mengirim perintah ${command}...`;
+      await window.RemotsApi.post(`/devices/${activeCtrlDevice.id}/command`, {
+        command,
+        ...extra,
+      });
+
+      if (command === 'STOP_CAMERA') {
+        cleanupAdminCameraPeer();
+        adminCamStatus.textContent = 'Kamera dimatikan.';
+      } else {
+        showToast(`Perintah ${command} dikirim ke ${activeCtrlDevice.deviceName}`, 'success');
+      }
+    } catch (err) {
+      if (command === 'START_CAMERA') {
+        cleanupAdminCameraPeer();
+      }
+      adminCamStatus.textContent = err.message;
+      showToast(err.message, 'error');
+    }
+  }
+
+  remoteCtrlBackdrop.addEventListener('click', (e) => {
+    const cmdBtn = e.target.closest('button[data-web-cmd]');
+    if (cmdBtn) {
+      sendWebCommand(cmdBtn.dataset.webCmd, cmdBtn.dataset.webCmd === 'TORCH_BLINK_ON' ? { intervalMs: 160 } : {});
+      return;
+    }
+    const camBtn = e.target.closest('button[data-web-cam]');
+    if (camBtn) {
+      sendWebCommand('START_CAMERA', { mode: camBtn.dataset.webCam });
+    }
+  });
+
+  document.getElementById('stopWebCamBtn').onclick = () => {
+    sendWebCommand('STOP_CAMERA', activePreviewId ? { previewId: activePreviewId } : {});
+  };
+  toggleWebCtrlMaskBtn.onclick = () => {
+    const isHidden = webCtrlTextInput.type === 'password';
+    webCtrlTextInput.type = isHidden ? 'text' : 'password';
+    toggleWebCtrlMaskBtn.textContent = isHidden ? 'Sembunyikan' : 'Tampilkan';
+  };
+  async function handleWebTextSend(submit) {
+    const txt = webCtrlTextInput.value;
+    if (!txt) {
+      showToast('Isi teks atau sandi terlebih dahulu.', 'warning');
+      return;
+    }
+    await sendWebCommand('INPUT_TEXT', { text: txt, submit });
+    webCtrlTextInput.value = '';
+  }
+  document.getElementById('sendWebTextBtn').onclick = () => handleWebTextSend(false);
+  document.getElementById('sendWebTextEnterBtn').onclick = () => handleWebTextSend(true);
+  document.getElementById('closeRemoteCtrlBtn').onclick = closeRemoteControlModal;
+  document.getElementById('doneRemoteCtrlBtn').onclick = closeRemoteControlModal;
+
   document.getElementById('openCreateDeviceBtn').onclick = () => openDeviceFormModal(null);
   document.getElementById('closeDeviceFormBtn').onclick = () => deviceFormBackdrop.classList.remove('open');
   document.getElementById('cancelDeviceFormBtn').onclick = () => deviceFormBackdrop.classList.remove('open');
@@ -1106,7 +1304,7 @@
     });
   }, 1000);
 
-  connectRealtime({
+  adminSocket = connectRealtime({
     'device:online': (d) => {
       showToast(`${d.deviceName || 'Perangkat'} baru saja online (${d.lastIp || 'IP terdeteksi'})`, 'success');
       loadDashboard();
@@ -1133,6 +1331,40 @@
       loadDashboard();
     },
     'session:ended': () => loadDashboard(),
+    'admin:command:status': (info) => {
+      if (activeCtrlDevice && info?.deviceId === activeCtrlDevice.id && info?.message) {
+        adminCamStatus.textContent = info.message;
+        showToast(info.message, info.ok ? 'success' : 'warning');
+      }
+    },
+    'admin:webrtc:offer': async ({ deviceId, previewId, sdp }) => {
+      if (!adminPeerConn || previewId !== activePreviewId || !sdp) return;
+      try {
+        await adminPeerConn.setRemoteDescription(new RTCSessionDescription(sdp));
+        adminRemoteSet = true;
+        for (const c of adminPendingIce) {
+          await adminPeerConn.addIceCandidate(new RTCIceCandidate(c)).catch(() => {});
+        }
+        adminPendingIce = [];
+        const answer = await adminPeerConn.createAnswer();
+        await adminPeerConn.setLocalDescription(answer);
+        adminSocket.emit('admin:webrtc:answer', {
+          deviceId,
+          previewId,
+          sdp: { type: answer.type, sdp: answer.sdp },
+        });
+      } catch (err) {
+        adminCamStatus.textContent = `Gagal negosiasi kamera: ${err.message}`;
+      }
+    },
+    'admin:webrtc:ice-candidate': async ({ previewId, candidate }) => {
+      if (!adminPeerConn || previewId !== activePreviewId || !candidate) return;
+      if (!adminRemoteSet) {
+        adminPendingIce.push(candidate);
+        return;
+      }
+      await adminPeerConn.addIceCandidate(new RTCIceCandidate(candidate)).catch(() => {});
+    },
   });
 
   loadDashboard();

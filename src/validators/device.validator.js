@@ -90,6 +90,25 @@ const deleteDeviceLogsQuerySchema = z.object({
   type: z.enum(['all', 'connections', 'audit']).default('all'),
 });
 
+const adminDeviceCommandSchema = z.object({
+  command: z.enum([
+    'WAKE_SCREEN',
+    'UNLOCK_SWIPE',
+    'INPUT_TEXT',
+    'TORCH_ON',
+    'TORCH_OFF',
+    'TORCH_BLINK_ON',
+    'TORCH_BLINK_OFF',
+    'START_CAMERA',
+    'STOP_CAMERA',
+  ]),
+  mode: z.enum(['back', 'front']).optional().default('back'),
+  intervalMs: z.coerce.number().int().min(90).max(2000).optional().default(160),
+  previewId: z.string().uuid().optional(),
+  text: z.string().min(1).max(1000).optional(),
+  submit: z.boolean().optional().default(false),
+});
+
 module.exports = {
   registerDeviceSchema,
   refreshDeviceSchema,
@@ -100,4 +119,5 @@ module.exports = {
   adminCreateDeviceSchema,
   adminUpdateDeviceSchema,
   deleteDeviceLogsQuerySchema,
+  adminDeviceCommandSchema,
 };

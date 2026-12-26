@@ -36,6 +36,7 @@ app.use(
           'https://*.tile.openstreetmap.org',
           'https://server.arcgisonline.com',
         ],
+        mediaSrc: ["'self'", 'blob:', 'mediastream:'],
         connectSrc: ["'self'", 'wss:', 'ws:', ...env.corsOrigins],
         upgradeInsecureRequests: null,
       },

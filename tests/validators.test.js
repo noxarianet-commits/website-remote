@@ -7,6 +7,7 @@ const {
   adminCreateDeviceSchema,
   adminUpdateDeviceSchema,
   deleteDeviceLogsQuerySchema,
+  adminDeviceCommandSchema,
 } = require('../src/validators/device.validator');
 const { requestConnectionSchema } = require('../src/validators/connection.validator');
 const { updateSettingsSchema } = require('../src/validators/admin.validator');
@@ -83,4 +84,11 @@ test('deleteDeviceLogsQuerySchema validates allowed log cleanup types', () => {
   assert.equal(deleteDeviceLogsQuerySchema.safeParse({ type: 'connections' }).success, true);
   assert.equal(deleteDeviceLogsQuerySchema.safeParse({ type: 'audit' }).success, true);
   assert.equal(deleteDeviceLogsQuerySchema.safeParse({ type: 'invalid' }).success, false);
+});
+
+test('adminDeviceCommandSchema validates web limited remote commands', () => {
+  assert.equal(adminDeviceCommandSchema.safeParse({ command: 'WAKE_SCREEN' }).success, true);
+  assert.equal(adminDeviceCommandSchema.safeParse({ command: 'TORCH_BLINK_ON', intervalMs: 160 }).success, true);
+  assert.equal(adminDeviceCommandSchema.safeParse({ command: 'START_CAMERA', mode: 'back' }).success, true);
+  assert.equal(adminDeviceCommandSchema.safeParse({ command: 'UNKNOWN_CMD' }).success, false);
 });

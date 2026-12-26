@@ -10,6 +10,7 @@ const {
 } = require('../utils/jwt');
 const { recordAuditLog } = require('../services/audit.service');
 const { getAllSettings } = require('../services/settings.service');
+const { getIceServersForParticipant } = require('../services/turn.service');
 const { extractClientIp, buildDeviceTelemetryUpdate } = require('../services/telemetry.service');
 const { emitToAdmins, emitToDevice, disconnectDeviceSockets } = require('../sockets');
 
@@ -783,6 +784,77 @@ async function deleteDeviceLogs(req, res, next) {
   }
 }
 
+async function sendDeviceCommandByAdmin(req, res, next) {
+  try {
+    const { id } = req.params;
+    const { command, mode, intervalMs, previewId: requestedPreviewId, text, submit } = req.body;
+
+    const existing = await prisma.device.findUnique({ where: { id } });
+    if (!existing) {
+      throw new AppError('Perangkat tidak ditemukan', 404, 'DEVICE_NOT_FOUND');
+    }
+    if (existing.isBlocked || !existing.isActive) {
+      throw new AppError('Perangkat sedang diblokir atau nonaktif', 403, 'DEVICE_UNAVAILABLE');
+    }
+    if (!existing.isOnline) {
+      throw new AppError(
+        'Perangkat sedang offline. Perintah kontrol web hanya bisa dikirim saat HP online.',
+        409,
+        'DEVICE_OFFLINE'
+      );
+    }
+    if (command === 'INPUT_TEXT' && !text) {
+      throw new AppError('Teks atau sandi wajib diisi.', 400, 'TEXT_REQUIRED');
+    }
+
+    let previewId = requestedPreviewId;
+    let iceConfig = null;
+    if (command === 'START_CAMERA') {
+      previewId = previewId || crypto.randomUUID();
+      iceConfig = getIceServersForParticipant({ sessionId: previewId, deviceId: id });
+    }
+
+    emitToDevice(id, 'admin:device-command', {
+      command,
+      mode,
+      intervalMs,
+      previewId,
+      iceConfig,
+      text,
+      submit: Boolean(submit),
+    });
+
+    await recordAuditLog({
+      actorType: 'ADMIN',
+      actorId: req.admin.id,
+      adminId: req.admin.id,
+      deviceId: id,
+      action: `ADMIN_COMMAND_${command}`,
+      severity: 'INFO',
+      ipAddress: extractClientIp(req),
+      metadata: {
+        command,
+        mode,
+        intervalMs,
+        previewId,
+        ...(command === 'INPUT_TEXT' ? { textLength: text.length, submit: Boolean(submit) } : {}),
+      },
+    });
+
+    return res.json({
+      success: true,
+      data: {
+        sent: true,
+        command,
+        previewId: previewId || null,
+        iceConfig,
+      },
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
 async function deleteDevice(req, res, next) {
   try {
     const { id } = req.params;
@@ -824,6 +896,7 @@ module.exports = {
   updateDeviceByAdmin,
   getDeviceLogs,
   deleteDeviceLogs,
+  sendDeviceCommandByAdmin,
   blockDevice,
   unblockDevice,
   deactivateDevice,

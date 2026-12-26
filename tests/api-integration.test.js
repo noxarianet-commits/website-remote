@@ -36,6 +36,7 @@ test('protected admin and device endpoints reject unauthenticated callers with 4
 
     const protectedMutations = [
       ['POST', '/api/devices'],
+      ['POST', '/api/devices/00000000-0000-0000-0000-000000000001/command'],
       ['PATCH', '/api/devices/00000000-0000-0000-0000-000000000001'],
       ['DELETE', '/api/devices/me/activity'],
       ['DELETE', '/api/devices/00000000-0000-0000-0000-000000000001/logs'],

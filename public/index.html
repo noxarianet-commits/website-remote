@@ -309,6 +309,52 @@
     </div>
   </div>
 
+  <!-- Modal Kontrol Web Terbatas HP Target (Nyalakan HP, Senter, Kedip Cepat, Kamera Live) -->
+  <div id="dashRemoteCtrlBackdrop" class="modal-backdrop">
+    <div class="modal" style="max-width:680px">
+      <div class="modal-header">
+        <div>
+          <h3 class="card-title" id="remoteCtrlTitle">Kontrol Terbatas HP Target</h3>
+          <div class="telemetry-sub" id="remoteCtrlSub">Nyalakan layar, senter, kedip cepat, dan kamera langsung dari browser</div>
+        </div>
+        <button id="closeRemoteCtrlBtn" class="icon-btn" aria-label="Tutup">✕</button>
+      </div>
+      <div class="modal-body" style="display:grid;gap:14px">
+        <div class="toolbar-group" style="flex-wrap:wrap;gap:8px">
+          <button type="button" class="btn btn-primary btn-sm" data-web-cmd="WAKE_SCREEN">Nyalakan Layar HP</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-web-cmd="UNLOCK_SWIPE">Geser Buka Kunci</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-web-cmd="TORCH_ON">Senter Nyala</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-web-cmd="TORCH_BLINK_ON">Senter Kedip Cepat</button>
+          <button type="button" class="btn btn-outline-danger btn-sm" data-web-cmd="TORCH_OFF">Matikan Senter</button>
+        </div>
+        <div style="background:var(--bg-secondary);border:1px solid var(--border);border-radius:10px;padding:10px 12px;display:grid;gap:8px">
+          <label class="form-label" for="webCtrlTextInput" style="margin:0">Ketik Teks / Sandi ke Kotak Input Aktif di HP Target</label>
+          <div class="toolbar-group" style="gap:8px;flex-wrap:wrap">
+            <input id="webCtrlTextInput" type="password" class="input" style="flex:1;min-width:190px" placeholder="Ketik sandi atau teks..." />
+            <button type="button" class="btn btn-secondary btn-sm" id="toggleWebCtrlMaskBtn">Tampilkan</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="sendWebTextBtn">Kirim Teks</button>
+            <button type="button" class="btn btn-primary btn-sm" id="sendWebTextEnterBtn">Kirim + Enter</button>
+          </div>
+        </div>
+        <div class="toolbar-group" style="flex-wrap:wrap;gap:8px">
+          <button type="button" class="btn btn-primary btn-sm" data-web-cam="back">Nyalakan Kamera Belakang</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-web-cam="front">Nyalakan Kamera Depan</button>
+          <button type="button" class="btn btn-outline-danger btn-sm" id="stopWebCamBtn">Matikan Kamera</button>
+        </div>
+        <div style="background:#090d16;border-radius:10px;border:1px solid var(--border);overflow:hidden;position:relative;min-height:240px;display:flex;align-items:center;justify-content:center">
+          <video id="adminCamVideo" autoplay playsinline muted style="width:100%;max-height:380px;display:block"></video>
+          <div id="adminCamPlaceholder" style="position:absolute;padding:16px;text-align:center;color:#94a3b8;font-size:13px">
+            Pilih "Nyalakan Kamera Belakang" atau "Depan" untuk melihat kamera HP secara langsung.
+          </div>
+        </div>
+        <div class="telemetry-sub" id="adminCamStatus">Siap mengirim perintah ke perangkat yang sedang Online.</div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="doneRemoteCtrlBtn" class="btn btn-secondary">Tutup</button>
+      </div>
+    </div>
+  </div>
+
   <script src="/socket.io/socket.io.js"></script>
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>

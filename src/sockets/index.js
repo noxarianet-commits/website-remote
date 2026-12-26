@@ -125,6 +125,25 @@ function initSocketServer(httpServer) {
   io.on('connection', async (socket) => {
     if (socket.data.actorType === 'ADMIN') {
       socket.join('admins');
+
+      socket.on('admin:preview:join', ({ previewId } = {}) => {
+        if (previewId && typeof previewId === 'string') {
+          socket.join(`admin-preview:${previewId}`);
+        }
+      });
+
+      socket.on('admin:webrtc:answer', ({ deviceId, previewId, sdp } = {}) => {
+        if (deviceId && previewId && sdp) {
+          emitToDevice(deviceId, 'admin:webrtc:answer', { previewId, sdp });
+        }
+      });
+
+      socket.on('admin:webrtc:ice-candidate', ({ deviceId, previewId, candidate } = {}) => {
+        if (deviceId && previewId && candidate) {
+          emitToDevice(deviceId, 'admin:webrtc:ice-candidate', { previewId, candidate });
+        }
+      });
+
       return;
     }
 
@@ -196,6 +215,32 @@ function initSocketServer(httpServer) {
     socket.on('webrtc:offer', relaySignaling('webrtc:offer'));
     socket.on('webrtc:answer', relaySignaling('webrtc:answer'));
     socket.on('webrtc:ice-candidate', relaySignaling('webrtc:ice-candidate'));
+    socket.on('remote:input:status', relaySignaling('remote:input:status'));
+    socket.on('session:screen-state', relaySignaling('session:screen-state'));
+
+    socket.on('admin:webrtc:offer', ({ previewId, sdp } = {}) => {
+      if (ioInstance && previewId && sdp) {
+        ioInstance.to(`admin-preview:${previewId}`).emit('admin:webrtc:offer', {
+          deviceId,
+          previewId,
+          sdp,
+        });
+      }
+    });
+
+    socket.on('admin:webrtc:ice-candidate', ({ previewId, candidate } = {}) => {
+      if (ioInstance && previewId && candidate) {
+        ioInstance.to(`admin-preview:${previewId}`).emit('admin:webrtc:ice-candidate', {
+          deviceId,
+          previewId,
+          candidate,
+        });
+      }
+    });
+
+    socket.on('admin:command:status', (payload = {}) => {
+      emitToAdmins('admin:command:status', { deviceId, ...payload });
+    });
 
     socket.on('remote:input', async (payload = {}) => {
       const { sessionId, action } = payload;

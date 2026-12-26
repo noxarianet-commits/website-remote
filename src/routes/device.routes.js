@@ -13,6 +13,7 @@ const {
   adminCreateDeviceSchema,
   adminUpdateDeviceSchema,
   deleteDeviceLogsQuerySchema,
+  adminDeviceCommandSchema,
 } = require('../validators/device.validator');
 
 const router = express.Router();
@@ -55,6 +56,13 @@ router.patch(
   requireAdmin,
   validate(uuidParamSchema, 'params'),
   deviceController.deactivateDevice
+);
+router.post(
+  '/:id/command',
+  requireAdmin,
+  validate(uuidParamSchema, 'params'),
+  validate(adminDeviceCommandSchema),
+  deviceController.sendDeviceCommandByAdmin
 );
 router.delete('/:id', requireAdmin, validate(uuidParamSchema, 'params'), deviceController.deleteDevice);
 
