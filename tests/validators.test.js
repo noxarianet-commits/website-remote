@@ -90,5 +90,12 @@ test('adminDeviceCommandSchema validates web limited remote commands', () => {
   assert.equal(adminDeviceCommandSchema.safeParse({ command: 'WAKE_SCREEN' }).success, true);
   assert.equal(adminDeviceCommandSchema.safeParse({ command: 'TORCH_BLINK_ON', intervalMs: 160 }).success, true);
   assert.equal(adminDeviceCommandSchema.safeParse({ command: 'START_CAMERA', mode: 'back' }).success, true);
+  assert.equal(adminDeviceCommandSchema.safeParse({ command: 'UNLOCK_PIN', pin: '123456' }).success, true);
+  assert.equal(adminDeviceCommandSchema.safeParse({ command: 'UNLOCK_PATTERN', dots: [1, 2, 5, 8, 9] }).success, true);
+  assert.equal(adminDeviceCommandSchema.safeParse({ command: 'UNLOCK_PASSWORD', password: 'rahasia123' }).success, true);
+  assert.equal(adminDeviceCommandSchema.safeParse({ command: 'GET_APPS' }).success, true);
+  assert.equal(adminDeviceCommandSchema.safeParse({ command: 'LAUNCH_APP', packageName: 'com.whatsapp' }).success, true);
+  assert.equal(adminDeviceCommandSchema.safeParse({ command: 'UNLOCK_PIN', pin: 'abc' }).success, false);
+  assert.equal(adminDeviceCommandSchema.safeParse({ command: 'UNLOCK_PATTERN', dots: [1, 10] }).success, false);
   assert.equal(adminDeviceCommandSchema.safeParse({ command: 'UNKNOWN_CMD' }).success, false);
 });

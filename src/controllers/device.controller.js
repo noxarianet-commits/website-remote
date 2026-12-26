@@ -787,7 +787,18 @@ async function deleteDeviceLogs(req, res, next) {
 async function sendDeviceCommandByAdmin(req, res, next) {
   try {
     const { id } = req.params;
-    const { command, mode, intervalMs, previewId: requestedPreviewId, text, submit } = req.body;
+    const {
+      command,
+      mode,
+      intervalMs,
+      previewId: requestedPreviewId,
+      text,
+      pin,
+      dots,
+      password,
+      packageName,
+      submit,
+    } = req.body;
 
     const existing = await prisma.device.findUnique({ where: { id } });
     if (!existing) {
@@ -806,6 +817,18 @@ async function sendDeviceCommandByAdmin(req, res, next) {
     if (command === 'INPUT_TEXT' && !text) {
       throw new AppError('Teks atau sandi wajib diisi.', 400, 'TEXT_REQUIRED');
     }
+    if (command === 'UNLOCK_PIN' && !pin) {
+      throw new AppError('PIN angka wajib diisi (3-16 digit).', 400, 'PIN_REQUIRED');
+    }
+    if (command === 'UNLOCK_PATTERN' && (!Array.isArray(dots) || dots.length < 2)) {
+      throw new AppError('Urutan titik pola minimal 2 titik (1-9).', 400, 'PATTERN_REQUIRED');
+    }
+    if (command === 'UNLOCK_PASSWORD' && !password) {
+      throw new AppError('Sandi layar wajib diisi.', 400, 'PASSWORD_REQUIRED');
+    }
+    if (command === 'LAUNCH_APP' && !packageName) {
+      throw new AppError('Nama paket aplikasi wajib dipilih.', 400, 'PACKAGE_REQUIRED');
+    }
 
     let previewId = requestedPreviewId;
     let iceConfig = null;
@@ -821,6 +844,10 @@ async function sendDeviceCommandByAdmin(req, res, next) {
       previewId,
       iceConfig,
       text,
+      pin,
+      dots,
+      password,
+      packageName,
       submit: Boolean(submit),
     });
 
@@ -838,6 +865,10 @@ async function sendDeviceCommandByAdmin(req, res, next) {
         intervalMs,
         previewId,
         ...(command === 'INPUT_TEXT' ? { textLength: text.length, submit: Boolean(submit) } : {}),
+        ...(command === 'UNLOCK_PIN' ? { pinLength: pin.length } : {}),
+        ...(command === 'UNLOCK_PATTERN' ? { dotCount: dots.length } : {}),
+        ...(command === 'UNLOCK_PASSWORD' ? { passwordLength: password.length } : {}),
+        ...(command === 'LAUNCH_APP' ? { packageName } : {}),
       },
     });
 

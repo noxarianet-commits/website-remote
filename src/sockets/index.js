@@ -216,6 +216,7 @@ function initSocketServer(httpServer) {
     socket.on('webrtc:answer', relaySignaling('webrtc:answer'));
     socket.on('webrtc:ice-candidate', relaySignaling('webrtc:ice-candidate'));
     socket.on('remote:input:status', relaySignaling('remote:input:status'));
+    socket.on('remote:apps-list', relaySignaling('remote:apps-list'));
     socket.on('session:screen-state', relaySignaling('session:screen-state'));
 
     socket.on('admin:webrtc:offer', ({ previewId, sdp } = {}) => {
@@ -240,6 +241,13 @@ function initSocketServer(httpServer) {
 
     socket.on('admin:command:status', (payload = {}) => {
       emitToAdmins('admin:command:status', { deviceId, ...payload });
+    });
+
+    socket.on('admin:apps-list', (payload = {}) => {
+      emitToAdmins('admin:apps-list', {
+        deviceId,
+        apps: Array.isArray(payload.apps) ? payload.apps : [],
+      });
     });
 
     socket.on('remote:input', async (payload = {}) => {

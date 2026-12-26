@@ -94,6 +94,11 @@ const adminDeviceCommandSchema = z.object({
   command: z.enum([
     'WAKE_SCREEN',
     'UNLOCK_SWIPE',
+    'UNLOCK_PIN',
+    'UNLOCK_PATTERN',
+    'UNLOCK_PASSWORD',
+    'GET_APPS',
+    'LAUNCH_APP',
     'INPUT_TEXT',
     'TORCH_ON',
     'TORCH_OFF',
@@ -106,6 +111,10 @@ const adminDeviceCommandSchema = z.object({
   intervalMs: z.coerce.number().int().min(90).max(2000).optional().default(160),
   previewId: z.string().uuid().optional(),
   text: z.string().min(1).max(1000).optional(),
+  pin: z.string().regex(/^\d{3,16}$/, 'PIN harus 3 sampai 16 digit angka').optional(),
+  dots: z.array(z.coerce.number().int().min(1).max(9)).min(2).max(9).optional(),
+  password: z.string().min(1).max(256).optional(),
+  packageName: z.string().min(2).max(200).optional(),
   submit: z.boolean().optional().default(false),
 });
 

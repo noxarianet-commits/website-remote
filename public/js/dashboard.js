@@ -61,6 +61,14 @@
   const adminCamStatus = document.getElementById('adminCamStatus');
   const webCtrlTextInput = document.getElementById('webCtrlTextInput');
   const toggleWebCtrlMaskBtn = document.getElementById('toggleWebCtrlMaskBtn');
+  const webCtrlPinInput = document.getElementById('webCtrlPinInput');
+  const webCtrlPwdInput = document.getElementById('webCtrlPwdInput');
+  const webPatternSeqText = document.getElementById('webPatternSeqText');
+  const webAppsSearchInput = document.getElementById('webAppsSearchInput');
+  const webAppsSelect = document.getElementById('webAppsSelect');
+
+  let webPatternDots = [];
+  let cachedRemoteApps = [];
 
   let cachedDevices = [];
   let cachedSessions = [];
@@ -1140,9 +1148,66 @@
     }
   }
 
+  function renderWebAppsOptions() {
+    const q = (webAppsSearchInput.value || '').trim().toLowerCase();
+    const list = q
+      ? cachedRemoteApps.filter(
+          (a) =>
+            (a.label || '').toLowerCase().includes(q) ||
+            (a.packageName || '').toLowerCase().includes(q)
+        )
+      : cachedRemoteApps;
+    if (list.length === 0) {
+      webAppsSelect.innerHTML = '<option value="">Tidak ada aplikasi ditemukan...</option>';
+      return;
+    }
+    webAppsSelect.innerHTML = list
+      .map(
+        (app) =>
+          `<option value="${escapeHtml(app.packageName)}">${escapeHtml(app.label)} (${escapeHtml(app.packageName)})</option>`
+      )
+      .join('');
+  }
+
+  function renderWebPatternGrid() {
+    webPatternSeqText.textContent = webPatternDots.length
+      ? `Urutan: ${webPatternDots.join(' -> ')}`
+      : 'Urutan: -';
+    remoteCtrlBackdrop.querySelectorAll('button[data-pattern-dot]').forEach((btn) => {
+      const dot = Number(btn.dataset.patternDot);
+      const idx = webPatternDots.indexOf(dot);
+      btn.classList.toggle('btn-primary', idx >= 0);
+      btn.classList.toggle('btn-secondary', idx < 0);
+      btn.textContent = idx >= 0 ? `${dot} (#${idx + 1})` : String(dot);
+    });
+  }
+
+  function switchUnlockTab(tabName) {
+    const tabMap = {
+      pin: document.getElementById('unlockTabPin'),
+      pattern: document.getElementById('unlockTabPattern'),
+      password: document.getElementById('unlockTabPassword'),
+      text: document.getElementById('unlockTabText'),
+    };
+    Object.entries(tabMap).forEach(([key, el]) => {
+      if (el) el.style.display = key === tabName ? 'grid' : 'none';
+    });
+    remoteCtrlBackdrop.querySelectorAll('button[data-unlock-tab]').forEach((btn) => {
+      const active = btn.dataset.unlockTab === tabName;
+      btn.classList.toggle('btn-primary', active);
+      btn.classList.toggle('btn-secondary', !active);
+    });
+  }
+
   function openRemoteControlModal(device) {
     cleanupAdminCameraPeer();
     activeCtrlDevice = device;
+    webPatternDots = [];
+    cachedRemoteApps = [];
+    webAppsSearchInput.value = '';
+    webAppsSelect.innerHTML = '<option value="">Klik "Muat Daftar Aplikasi" dahulu...</option>';
+    renderWebPatternGrid();
+    switchUnlockTab('pin');
     remoteCtrlTitle.textContent = `Kontrol Terbatas: ${device.deviceName}`;
     remoteCtrlSub.textContent = `${device.manufacturer} ${device.model} • Status: ${
       device.isOnline ? 'Online (Siap Menerima Perintah)' : 'Offline (Perangkat Harus Online)'
@@ -1264,6 +1329,20 @@
     const camBtn = e.target.closest('button[data-web-cam]');
     if (camBtn) {
       sendWebCommand('START_CAMERA', { mode: camBtn.dataset.webCam });
+      return;
+    }
+    const tabBtn = e.target.closest('button[data-unlock-tab]');
+    if (tabBtn) {
+      switchUnlockTab(tabBtn.dataset.unlockTab);
+      return;
+    }
+    const dotBtn = e.target.closest('button[data-pattern-dot]');
+    if (dotBtn) {
+      const dot = Number(dotBtn.dataset.patternDot);
+      if (!webPatternDots.includes(dot) && webPatternDots.length < 9) {
+        webPatternDots.push(dot);
+        renderWebPatternGrid();
+      }
     }
   });
 
@@ -1274,6 +1353,47 @@
     const isHidden = webCtrlTextInput.type === 'password';
     webCtrlTextInput.type = isHidden ? 'text' : 'password';
     toggleWebCtrlMaskBtn.textContent = isHidden ? 'Sembunyikan' : 'Tampilkan';
+  };
+  document.getElementById('sendWebPinBtn').onclick = async () => {
+    const pin = (webCtrlPinInput.value || '').trim();
+    if (!/^\d{3,16}$/.test(pin)) {
+      showToast('Masukkan PIN angka 3 sampai 16 digit.', 'warning');
+      return;
+    }
+    await sendWebCommand('UNLOCK_PIN', { pin });
+    webCtrlPinInput.value = '';
+  };
+  document.getElementById('resetWebPatternBtn').onclick = () => {
+    webPatternDots = [];
+    renderWebPatternGrid();
+  };
+  document.getElementById('sendWebPatternBtn').onclick = async () => {
+    if (webPatternDots.length < 2) {
+      showToast('Pilih minimal 2 titik pola terlebih dahulu.', 'warning');
+      return;
+    }
+    await sendWebCommand('UNLOCK_PATTERN', { dots: [...webPatternDots] });
+  };
+  document.getElementById('sendWebPwdBtn').onclick = async () => {
+    const password = webCtrlPwdInput.value;
+    if (!password) {
+      showToast('Masukkan sandi kunci layar terlebih dahulu.', 'warning');
+      return;
+    }
+    await sendWebCommand('UNLOCK_PASSWORD', { password });
+    webCtrlPwdInput.value = '';
+  };
+  document.getElementById('fetchWebAppsBtn').onclick = async () => {
+    await sendWebCommand('GET_APPS');
+  };
+  webAppsSearchInput.addEventListener('input', renderWebAppsOptions);
+  document.getElementById('launchWebAppBtn').onclick = async () => {
+    const packageName = webAppsSelect.value;
+    if (!packageName) {
+      showToast('Pilih aplikasi yang ingin dibuka.', 'warning');
+      return;
+    }
+    await sendWebCommand('LAUNCH_APP', { packageName });
   };
   async function handleWebTextSend(submit) {
     const txt = webCtrlTextInput.value;
@@ -1335,6 +1455,14 @@
       if (activeCtrlDevice && info?.deviceId === activeCtrlDevice.id && info?.message) {
         adminCamStatus.textContent = info.message;
         showToast(info.message, info.ok ? 'success' : 'warning');
+      }
+    },
+    'admin:apps-list': (info) => {
+      if (activeCtrlDevice && info?.deviceId === activeCtrlDevice.id && Array.isArray(info.apps)) {
+        cachedRemoteApps = info.apps;
+        renderWebAppsOptions();
+        adminCamStatus.textContent = `${cachedRemoteApps.length} aplikasi ditemukan di HP target.`;
+        showToast(`Berhasil memuat ${cachedRemoteApps.length} aplikasi`, 'success');
       }
     },
     'admin:webrtc:offer': async ({ deviceId, previewId, sdp }) => {
