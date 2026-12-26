@@ -16,6 +16,8 @@ const { startMaintenanceLoop, stopMaintenanceLoop } = require('./src/services/ma
 
 const app = express();
 const server = http.createServer(app);
+server.keepAliveTimeout = 65000;
+server.headersTimeout = 66000;
 
 app.set('trust proxy', 1);
 
